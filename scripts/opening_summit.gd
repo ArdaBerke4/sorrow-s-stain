@@ -6,7 +6,7 @@ const WIND_TEX := preload("res://assets/sprites/wind_gust_sheet.png")
 @onready var wind_layer: Node2D = $WindLayer
 @onready var ember_particles: CPUParticles2D = $EmberParticles
 @onready var ash_particles: CPUParticles2D = $AmbientAshParticles
-@onready var grass_group: Node2D = $GrassGroup
+@onready var foliage_meadow: Node2D = $FoliageMeadow
 @onready var fade_rect: ColorRect = $FadeLayer/FadeRect
 @onready var hodan: HodanPlayer = $Hodan
 
@@ -82,13 +82,8 @@ func _update_wind_system(delta: float) -> void:
 
 	_gust_strength = move_toward(_gust_strength, 0.0, delta * 0.55)
 
-	if grass_group:
-		var target_fps := 4.0 + _gust_strength * 4.2
-		for child in grass_group.get_children():
-			if child.has_method(&"set_wind_gust"):
-				child.call(&"set_wind_gust", _gust_strength)
-			elif child is SpriteSheetAnimator:
-				child.fps = target_fps
+	if foliage_meadow and foliage_meadow.has_method(&"set_wind_gust"):
+		foliage_meadow.call(&"set_wind_gust", _gust_strength)
 
 	if ember_particles:
 		ember_particles.gravity = Vector2(20.0 + _gust_strength * 44.0, -42.0)

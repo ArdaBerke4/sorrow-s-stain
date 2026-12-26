@@ -3,13 +3,23 @@ class_name InteractiveGrass
 
 const REACTIVE_SHADER := preload("res://shaders/reactive_grass.gdshader")
 
+static var _shared_glow_tex: GradientTexture2D = null
+
 @export var interact_radius: float = 28.0
 @export var bend_sensitivity: float = 1.0
 @export var stiffness: float = 115.0
 @export var damping: float = 8.5
 
+@export_group("Subtle Luminescence")
+@export var glow_enabled: bool = false
+@export var glow_color: Color = Color(0.38, 0.76, 1.0, 1.0)
+@export var glow_energy: float = 0.26
+@export var glow_scale: float = 0.52
+@export var glow_offset: Vector2 = Vector2(0, -24)
+
 var _mat: ShaderMaterial
 var _player: CharacterBody2D
+var _glow_light: PointLight2D
 var _bend: float = 0.0
 var _bend_vel: float = 0.0
 var _squash: float = 0.0
@@ -17,17 +27,49 @@ var _base_wind: float = 3.2
 var _wind_gust_boost: float = 0.0
 var _was_overlapping: bool = false
 var _rustle_cooldown: float = 0.0
+var _glow_phase: float = 0.0
+var _time: float = 0.0
 
 
 func _ready() -> void:
-	# Unique ShaderMaterial per tuft so each grass bends independently!
 	_mat = ShaderMaterial.new()
 	_mat.shader = REACTIVE_SHADER
 	_base_wind = randf_range(2.4, 4.2)
+	_glow_phase = randf_range(0.0, TAU)
 	_mat.set_shader_parameter("wind_speed", randf_range(2.0, 3.0))
 	_mat.set_shader_parameter("wind_strength", _base_wind)
-	_mat.set_shader_parameter("wind_phase", randf_range(0.0, TAU))
+	_mat.set_shader_parameter("wind_phase", _glow_phase)
 	material = _mat
+
+	if glow_enabled:
+		_setup_luminescence()
+
+
+func _setup_luminescence() -> void:
+	if _shared_glow_tex == null:
+		var grad := Gradient.new()
+		grad.colors = PackedColorArray([
+			Color(1.0, 1.0, 1.0, 0.90),
+			Color(1.0, 1.0, 1.0, 0.32),
+			Color(1.0, 1.0, 1.0, 0.0)
+		])
+		grad.offsets = PackedFloat32Array([0.0, 0.42, 1.0])
+		var tex := GradientTexture2D.new()
+		tex.gradient = grad
+		tex.fill = GradientTexture2D.FILL_RADIAL
+		tex.fill_from = Vector2(0.5, 0.5)
+		tex.fill_to = Vector2(0.5, 0.0)
+		tex.width = 96
+		tex.height = 96
+		_shared_glow_tex = tex
+
+	_glow_light = PointLight2D.new()
+	_glow_light.texture = _shared_glow_tex
+	_glow_light.color = glow_color
+	_glow_light.energy = glow_energy
+	_glow_light.texture_scale = glow_scale
+	_glow_light.position = glow_offset
+	add_child(_glow_light)
 
 
 func set_wind_gust(strength: float) -> void:
@@ -38,6 +80,7 @@ func _process(delta: float) -> void:
 	if not _mat:
 		return
 
+	_time += delta
 	_rustle_cooldown = maxf(0.0, _rustle_cooldown - delta)
 
 	if _player == null or not is_instance_valid(_player):
@@ -51,7 +94,6 @@ func _process(delta: float) -> void:
 	if _player != null:
 		var dx := _player.global_position.x - global_position.x
 		var dy := _player.global_position.y - global_position.y
-		# Player feet near this grass tuft (grass anchor is at its bottom/roots)
 		var overlapping := absf(dx) < interact_radius and dy > -34.0 and dy < 20.0
 
 		if overlapping:
@@ -61,7 +103,6 @@ func _process(delta: float) -> void:
 			var speed := absf(vx)
 
 			if speed > 220.0:
-				# Fast dash/slide right through the grass! Flatten & whip hard!
 				var push_dir := signf(vx)
 				target_bend = push_dir * 22.0 * prox * bend_sensitivity
 				target_squash = 0.36 * prox
@@ -70,7 +111,6 @@ func _process(delta: float) -> void:
 					_spawn_grass_rustle(push_dir, true)
 					_rustle_cooldown = 0.35
 			elif speed > 14.0:
-				# Walking through grass: bend smoothly in movement direction
 				var push_dir := signf(vx)
 				target_bend = push_dir * 13.5 * prox * bend_sensitivity
 				target_squash = 0.14 * prox
@@ -80,12 +120,10 @@ func _process(delta: float) -> void:
 						_spawn_grass_rustle(push_dir, false)
 						_rustle_cooldown = 0.45
 			else:
-				# Standing right in the tuft: gently part blades away from boots
 				var away := -signf(dx) if absf(dx) > 2.0 else 1.0
 				target_bend = away * 6.5 * prox * bend_sensitivity
 				target_squash = 0.08 * prox
 
-			# Strong vertical landing stomp parts the tuft cleanly
 			if not _was_overlapping and vy > 180.0:
 				var stomp_dir := -signf(dx) if absf(dx) > 1.5 else (1.0 if randf() > 0.5 else -1.0)
 				_bend_vel += stomp_dir * 85.0
@@ -96,17 +134,21 @@ func _process(delta: float) -> void:
 
 		_was_overlapping = overlapping
 
-	# Damped harmonic spring physics for organic bend + elastic rebound!
 	var force := (target_bend - _bend) * stiffness - _bend_vel * damping
 	_bend_vel += force * delta
 	_bend = clampf(_bend + _bend_vel * delta, -26.0, 26.0)
 	_squash = lerpf(_squash, target_squash, clampf(delta * 12.0, 0.0, 1.0))
 
-	# Update shader uniforms (wind gust + reactive player bend)
 	_mat.set_shader_parameter("wind_strength", _base_wind + _wind_gust_boost * 6.5)
 	_mat.set_shader_parameter("wind_speed", 2.4 + _wind_gust_boost * 2.2)
 	_mat.set_shader_parameter("bend_amount", _bend)
 	_mat.set_shader_parameter("squash_amount", _squash)
+
+	# Whisper-soft breathing luminescence that follows the swaying petals!
+	if _glow_light:
+		var pulse := sin(_time * 1.8 + _glow_phase) * 0.05
+		_glow_light.energy = maxf(0.05, glow_energy + pulse)
+		_glow_light.position = glow_offset + Vector2(_bend * 0.45, _squash * 8.0)
 
 
 func _spawn_grass_rustle(dir_x: float, strong: bool) -> void:
@@ -124,6 +166,6 @@ func _spawn_grass_rustle(dir_x: float, strong: bool) -> void:
 	p.gravity = Vector2(18, 95)
 	p.scale_amount_min = 1.5
 	p.scale_amount_max = 2.5
-	p.color = Color(0.45, 0.42, 0.26, 0.82)
+	p.color = glow_color.lerp(Color(0.45, 0.42, 0.26, 0.82), 0.65) if glow_enabled else Color(0.45, 0.42, 0.26, 0.82)
 	get_parent().add_child(p)
 	p.finished.connect(p.queue_free)
