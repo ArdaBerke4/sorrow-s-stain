@@ -1,0 +1,19 @@
+[gd_scene format=3 uid="uid://b3gfvdnqrfvf6"]
+
+[ext_resource type="Script" uid="uid://dwny3mqlbkrv6" path="res://character_body_2d.gd" id="1_ij6vw"]
+[ext_resource type="Texture2D" uid="uid://bavb5xsf2jjml" path="res://Hodan_chibi.png" id="2_ij6vw"]
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_k1dkl"]
+size = Vector2(13, 11)
+
+[node name="CharacterBody2D" type="CharacterBody2D" unique_id=1596205508 groups=["player"]]
+position = Vector2(689, 259)
+script = ExtResource("1_ij6vw")
+
+[node name="Sprite2D" type="Sprite2D" parent="." unique_id=282290396]
+position = Vector2(-11, -6)
+texture = ExtResource("2_ij6vw")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="." unique_id=38134915]
+position = Vector2(-3.5, 7.5)
+shape = SubResource("RectangleShape2D_k1dkl")

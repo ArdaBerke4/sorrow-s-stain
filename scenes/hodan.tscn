@@ -1,0 +1,63 @@
+[gd_scene format=3 uid="uid://dvwinfiso0r8e"]
+
+[ext_resource type="Script" uid="uid://vf8yw1jifeir" path="res://scripts/hodan.gd" id="1_hodan"]
+[ext_resource type="Texture2D" uid="uid://cdhc2avyvsrso" path="res://assets/sprites/hodan_sit_sheet.png" id="2_sit"]
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_hodan"]
+size = Vector2(24, 78)
+
+[sub_resource type="CanvasItemMaterial" id="CanvasItemMaterial_wind"]
+light_mode = 1
+
+[node name="Hodan" type="CharacterBody2D" unique_id=945940219 groups=["player"]]
+collision_layer = 2
+script = ExtResource("1_hodan")
+
+[node name="Sprite2D" type="Sprite2D" parent="." unique_id=74843374]
+position = Vector2(0, -64)
+texture = ExtResource("2_sit")
+hframes = 4
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="." unique_id=1781375043]
+position = Vector2(0, -39)
+shape = SubResource("RectangleShape2D_hodan")
+
+[node name="WingWindLeft" type="CPUParticles2D" parent="." unique_id=1624423477]
+material = SubResource("CanvasItemMaterial_wind")
+position = Vector2(-34, -92)
+emitting = false
+amount = 14
+lifetime = 0.42
+direction = Vector2(-1, -0.22)
+spread = 16.0
+gravity = Vector2(0, -10)
+initial_velocity_min = 48.0
+initial_velocity_max = 92.0
+scale_amount_min = 1.5
+scale_amount_max = 2.5
+color = Color(0.88, 0.9, 0.94, 0.48)
+
+[node name="WingWindRight" type="CPUParticles2D" parent="." unique_id=537878647]
+material = SubResource("CanvasItemMaterial_wind")
+position = Vector2(26, -86)
+emitting = false
+amount = 12
+lifetime = 0.38
+direction = Vector2(-1, -0.18)
+spread = 16.0
+gravity = Vector2(0, -10)
+initial_velocity_min = 42.0
+initial_velocity_max = 84.0
+scale_amount_min = 1.5
+scale_amount_max = 2.2
+color = Color(0.86, 0.88, 0.92, 0.44)
+
+[node name="Camera2D" type="Camera2D" parent="." unique_id=655548524]
+position = Vector2(46, -92)
+limit_left = 0
+limit_top = 0
+limit_right = 1920
+limit_bottom = 432
+limit_smoothed = true
+position_smoothing_enabled = true
+position_smoothing_speed = 7.0

@@ -1,0 +1,20 @@
+[gd_scene format=3 uid="uid://bl15dv38xgrij"]
+
+[ext_resource type="Script" uid="uid://bp8ghjm8dlumw" path="res://enemy.gd" id="1_4gyqm"]
+[ext_resource type="Texture2D" uid="uid://crwelkib8wcag" path="res://icon.svg" id="1_7k104"]
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_k1dkl"]
+size = Vector2(22, 18)
+
+[node name="Enemy" type="CharacterBody2D" unique_id=1443596539 groups=["enemy"]]
+script = ExtResource("1_4gyqm")
+
+[node name="Sprite2D" type="Sprite2D" parent="." unique_id=218403253]
+modulate = Color(0.69525063, 0, 0.16848072, 1)
+self_modulate = Color(0.6005138, 0, 0.0005710232, 1)
+position = Vector2(1, 0)
+texture = ExtResource("1_7k104")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="." unique_id=2092785880]
+position = Vector2(3, -4)
+shape = SubResource("RectangleShape2D_k1dkl")
