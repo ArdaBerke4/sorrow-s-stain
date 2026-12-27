@@ -4,6 +4,7 @@ class_name InteractiveGrass
 const REACTIVE_SHADER := preload("res://shaders/reactive_grass.gdshader")
 
 static var _shared_glow_tex: GradientTexture2D = null
+static var _shared_halo_mat: CanvasItemMaterial = null
 
 @export var interact_radius: float = 28.0
 @export var bend_sensitivity: float = 1.0
@@ -12,14 +13,16 @@ static var _shared_glow_tex: GradientTexture2D = null
 
 @export_group("Subtle Luminescence")
 @export var glow_enabled: bool = false
-@export var glow_color: Color = Color(0.38, 0.76, 1.0, 1.0)
-@export var glow_energy: float = 0.26
-@export var glow_scale: float = 0.52
+@export var glow_color: Color = Color(0.46, 0.80, 1.0, 1.0)
+@export var glow_energy: float = 0.48
+@export var glow_scale: float = 0.82
 @export var glow_offset: Vector2 = Vector2(0, -24)
+@export var halo_alpha: float = 0.26
 
 var _mat: ShaderMaterial
 var _player: CharacterBody2D
 var _glow_light: PointLight2D
+var _halo_sprite: Sprite2D
 var _bend: float = 0.0
 var _bend_vel: float = 0.0
 var _squash: float = 0.0
@@ -49,19 +52,25 @@ func _setup_luminescence() -> void:
 	if _shared_glow_tex == null:
 		var grad := Gradient.new()
 		grad.colors = PackedColorArray([
-			Color(1.0, 1.0, 1.0, 0.90),
-			Color(1.0, 1.0, 1.0, 0.32),
+			Color(1.0, 1.0, 1.0, 0.96),
+			Color(1.0, 1.0, 1.0, 0.44),
+			Color(1.0, 1.0, 1.0, 0.12),
 			Color(1.0, 1.0, 1.0, 0.0)
 		])
-		grad.offsets = PackedFloat32Array([0.0, 0.42, 1.0])
+		grad.offsets = PackedFloat32Array([0.0, 0.36, 0.70, 1.0])
 		var tex := GradientTexture2D.new()
 		tex.gradient = grad
 		tex.fill = GradientTexture2D.FILL_RADIAL
 		tex.fill_from = Vector2(0.5, 0.5)
 		tex.fill_to = Vector2(0.5, 0.0)
-		tex.width = 96
-		tex.height = 96
+		tex.width = 128
+		tex.height = 128
 		_shared_glow_tex = tex
+
+	if _shared_halo_mat == null:
+		_shared_halo_mat = CanvasItemMaterial.new()
+		_shared_halo_mat.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+		_shared_halo_mat.light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED
 
 	_glow_light = PointLight2D.new()
 	_glow_light.texture = _shared_glow_tex
@@ -70,6 +79,16 @@ func _setup_luminescence() -> void:
 	_glow_light.texture_scale = glow_scale
 	_glow_light.position = glow_offset
 	add_child(_glow_light)
+
+	# Whisper-soft pale ethereal air-bloom around the sacred petals!
+	_halo_sprite = Sprite2D.new()
+	_halo_sprite.texture = _shared_glow_tex
+	_halo_sprite.material = _shared_halo_mat
+	_halo_sprite.position = glow_offset
+	var hs := clampf(glow_scale * 0.48, 0.18, 0.56)
+	_halo_sprite.scale = Vector2(hs, hs)
+	_halo_sprite.modulate = Color(glow_color.r, glow_color.g, glow_color.b, halo_alpha)
+	add_child(_halo_sprite)
 
 
 func set_wind_gust(strength: float) -> void:
@@ -152,11 +171,16 @@ func _process(delta: float) -> void:
 	_mat.set_shader_parameter("bend_amount", _bend)
 	_mat.set_shader_parameter("squash_amount", _squash)
 
-	# Whisper-soft breathing luminescence that follows the swaying petals!
+	# Ethereal breathing luminescence + pale air-halo following the swaying petals!
 	if _glow_light:
-		var pulse := sin(_time * 1.8 + _glow_phase) * 0.05
-		_glow_light.energy = maxf(0.05, glow_energy + pulse)
-		_glow_light.position = glow_offset + Vector2(_bend * 0.45, _squash * 8.0)
+		var breath := sin(_time * 1.65 + _glow_phase)
+		_glow_light.energy = maxf(0.08, glow_energy + breath * (glow_energy * 0.22))
+		var light_pos := glow_offset + Vector2(_bend * 0.45, _squash * 8.0)
+		_glow_light.position = light_pos
+		if _halo_sprite:
+			_halo_sprite.position = light_pos
+			var a := clampf(halo_alpha * (0.82 + 0.24 * breath), 0.04, 0.48)
+			_halo_sprite.modulate = Color(glow_color.r, glow_color.g, glow_color.b, a)
 
 
 func _spawn_grass_rustle(dir_x: float, strong: bool) -> void:
@@ -174,6 +198,10 @@ func _spawn_grass_rustle(dir_x: float, strong: bool) -> void:
 	p.gravity = Vector2(18, 95)
 	p.scale_amount_min = 1.5
 	p.scale_amount_max = 2.5
-	p.color = glow_color.lerp(Color(0.45, 0.42, 0.26, 0.82), 0.65) if glow_enabled else Color(0.45, 0.42, 0.26, 0.82)
+	p.color = glow_color.lerp(Color(0.72, 0.76, 0.80, 0.85), 0.35) if glow_enabled else Color(0.45, 0.44, 0.42, 0.78)
+	if glow_enabled and _shared_halo_mat:
+		p.material = _shared_halo_mat
+		p.gravity = Vector2(12, -16)
+		p.lifetime = 0.82
 	get_parent().add_child(p)
 	p.finished.connect(p.queue_free)

@@ -55,7 +55,7 @@ color = Color(0.86, 0.88, 0.92, 0.44)
 [node name="Camera2D" type="Camera2D" parent="." unique_id=655548524]
 position = Vector2(46, -92)
 limit_left = 0
-limit_top = 0
+limit_top = -108
 limit_right = 1920
 limit_bottom = 432
 limit_smoothed = true

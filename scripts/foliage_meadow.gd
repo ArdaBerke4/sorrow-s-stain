@@ -125,7 +125,7 @@ func _build_organic_meadow() -> void:
 			var is_flower := (i == 1)
 			var tex: Texture2D = _species_texture(l["species"]) if is_flower else (TEX_GRASS_A if _rng.randf() < 0.7 else TEX_BRAMBLE)
 			var sc := _rng.randf_range(0.62, 0.84)
-			var tint := Color(0.68, 0.65, 0.64, 1.0)
+			var tint := Color(0.84, 0.86, 0.90, 1.0) if is_flower else Color(0.68, 0.68, 0.72, 1.0)
 			var glow_col := _species_glow_color(l["species"])
 			_add_tuft(
 				tex,
@@ -136,8 +136,9 @@ func _build_organic_meadow() -> void:
 				true,
 				is_flower,
 				glow_col,
-				0.13 if is_flower else 0.0,
-				0.38 if is_flower else 0.0
+				_species_glow_energy(l["species"]) * 0.82 if is_flower else 0.0,
+				0.74 if is_flower else 0.0,
+				0.26 if is_flower else 0.0
 			)
 
 
@@ -188,24 +189,29 @@ func _spawn_ground_clump(cx: float, radius: float, count: int, species: String, 
 		var f_tex := _species_texture(species)
 		var g_col := _species_glow_color(species)
 		var g_en := _species_glow_energy(species)
+		var g_sc := _species_glow_scale(species)
 		for fi in range(flower_count):
 			var fx := clampf(colony_center + _rng.randf_range(-16.0, 16.0), 80.0, 1884.0)
 			var sc := _rng.randf_range(0.78, 1.04)
 			var in_front := (fi == 0 and _rng.randf() < 0.5)
 			var fy := ground_y + (_rng.randf_range(1.0, 4.0) if in_front else _rng.randf_range(-2.0, 1.0))
-			# Only 1 hero blossom per colony emits the whisper-soft PointLight2D (clean & atmospheric!)
-			var has_light := (fi == 0)
+			# Hero blossom emits full pale luminescence; secondary blossom adds a soft whisper halo!
+			var has_light := (fi <= 1)
+			var energy_mult := 1.0 if fi == 0 else 0.52
+			var scale_mult := 1.0 if fi == 0 else 0.68
+			var halo_a := (0.28 if species == "hodan" else 0.22) * (1.0 if fi == 0 else 0.65)
 			_add_tuft(
 				f_tex,
 				Vector2(fx, fy),
 				Vector2(sc, sc),
 				2 if in_front else 0,
-				_muted_tint(0.66, 0.78),
+				_muted_tint(0.80, 0.92),
 				true,
 				has_light,
 				g_col,
-				g_en,
-				0.44
+				g_en * energy_mult,
+				g_sc * scale_mult,
+				halo_a
 			)
 
 
@@ -217,9 +223,9 @@ func _spawn_back_clump(cx: float, cy: float, radius: float, count: int, species:
 		var sc := _rng.randf_range(0.56, 0.78)
 		var is_flower := (species != "none" and i == 0)
 		var tex: Texture2D = _species_texture(species) if is_flower else (TEX_GRASS_B if _rng.randf() < 0.55 else TEX_GRASS_A)
-		var fade := _rng.randf_range(0.36, 0.48)
-		var tint := Color(fade, fade * 0.94, fade * 0.95, 0.86)
-		var has_light := (is_flower and (species == "hodan" or species == "lily") and _rng.randf() < 0.65)
+		var fade := _rng.randf_range(0.38, 0.50)
+		var tint := Color(fade * 1.15, fade * 1.16, fade * 1.24, 0.90) if is_flower else Color(fade * 0.94, fade * 0.96, fade * 1.02, 0.86)
+		var has_light := is_flower
 		_add_tuft(
 			tex,
 			Vector2(bx, by),
@@ -229,8 +235,9 @@ func _spawn_back_clump(cx: float, cy: float, radius: float, count: int, species:
 			false,
 			has_light,
 			_species_glow_color(species),
-			0.09,
-			0.30
+			_species_glow_energy(species) * 0.52 if is_flower else 0.0,
+			0.58 if is_flower else 0.0,
+			0.16 if is_flower else 0.0
 		)
 
 
@@ -244,7 +251,8 @@ func _add_tuft(
 	glow: bool,
 	glow_col: Color,
 	glow_en: float,
-	glow_sc: float
+	glow_sc: float,
+	halo_a: float = 0.22
 ) -> void:
 	var spr: Sprite2D = GRASS_SCRIPT.new()
 	spr.texture = tex
@@ -264,6 +272,7 @@ func _add_tuft(
 		spr.set("glow_color", glow_col)
 		spr.set("glow_energy", glow_en)
 		spr.set("glow_scale", glow_sc)
+		spr.set("halo_alpha", halo_a)
 		spr.set("glow_offset", Vector2(0.0, -sz.y * 0.68))
 
 	add_child(spr)
@@ -272,7 +281,7 @@ func _add_tuft(
 
 func _muted_tint(min_v: float, max_v: float) -> Color:
 	var v := _rng.randf_range(min_v, max_v)
-	return Color(v, v * _rng.randf_range(0.94, 0.99), v * _rng.randf_range(0.92, 0.98), 1.0)
+	return Color(v * _rng.randf_range(0.92, 0.97), v * _rng.randf_range(0.95, 0.99), v, 1.0)
 
 
 func _species_texture(species: String) -> Texture2D:
@@ -286,17 +295,26 @@ func _species_texture(species: String) -> Texture2D:
 
 func _species_glow_color(species: String) -> Color:
 	match species:
-		"hodan": return Color(0.36, 0.72, 1.0, 1.0)
-		"lily": return Color(0.94, 0.90, 0.80, 1.0)
-		"anemone": return Color(0.90, 0.24, 0.20, 1.0)
-		"hyssop": return Color(0.94, 0.74, 0.34, 1.0)
+		"hodan": return Color(0.46, 0.80, 1.0, 1.0)
+		"lily": return Color(0.88, 0.91, 0.98, 1.0)
+		"anemone": return Color(0.90, 0.42, 0.46, 1.0)
+		"hyssop": return Color(0.90, 0.80, 0.54, 1.0)
 		_: return Color.WHITE
 
 
 func _species_glow_energy(species: String) -> float:
 	match species:
-		"hodan": return 0.17
-		"lily": return 0.13
-		"anemone": return 0.12
-		"hyssop": return 0.13
+		"hodan": return 0.54
+		"lily": return 0.42
+		"anemone": return 0.38
+		"hyssop": return 0.40
 		_: return 0.0
+
+
+func _species_glow_scale(species: String) -> float:
+	match species:
+		"hodan": return 0.88
+		"lily": return 0.78
+		"anemone": return 0.72
+		"hyssop": return 0.74
+		_: return 0.60

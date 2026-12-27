@@ -90,7 +90,7 @@ func _build_scene_layers() -> void:
 
 	_rope_camera = Camera2D.new()
 	_rope_camera.position = Vector2(384.0, 216.0)
-	_rope_camera.zoom = Vector2.ONE
+	_rope_camera.zoom = Vector2(1.25, 1.25)
 	_rope_camera.enabled = true
 	_rope_root.add_child(_rope_camera)
 
@@ -151,14 +151,14 @@ func _build_scene_layers() -> void:
 	pitch_black.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_poem_root.add_child(pitch_black)
 
-	# Subtle nocturnal dust motes drifting slowly behind the poem
+	# Subtle nocturnal dust motes drifting slowly behind the poem (960x540 fullscreen)
 	var dust := CPUParticles2D.new()
-	dust.position = Vector2(384.0, 216.0)
-	dust.amount = 24
+	dust.position = Vector2(480.0, 270.0)
+	dust.amount = 34
 	dust.lifetime = 8.0
 	dust.preprocess = 4.0
 	dust.emission_shape = CPUParticles2D.EMISSION_SHAPE_RECTANGLE
-	dust.emission_rect_extents = Vector2(370.0, 200.0)
+	dust.emission_rect_extents = Vector2(470.0, 260.0)
 	dust.direction = Vector2(1.0, -0.35)
 	dust.spread = 28.0
 	dust.gravity = Vector2(1.8, -1.5)
@@ -205,34 +205,34 @@ func _build_poem_elements() -> void:
 	_title_lbl = _make_centered_label(
 		"AUTUMN BREEZE",
 		title_font,
-		22,
+		28,
 		Color(0.89, 0.84, 0.76, 1.0),
-		84.0
+		104.0
 	)
 	_poem_root.add_child(_title_lbl)
 
 	_lament_lbl = _make_centered_label(
 		"— Lament —",
 		sub_font,
-		13,
+		16,
 		Color(0.64, 0.61, 0.58, 1.0),
-		116.0
+		144.0
 	)
 	_poem_root.add_child(_lament_lbl)
 
 	_divider = ColorRect.new()
 	_divider.color = Color(0.62, 0.56, 0.49, 0.42)
-	_divider.size = Vector2(148.0, 1.0)
-	_divider.position = Vector2(384.0 - 74.0, 146.0)
+	_divider.size = Vector2(184.0, 1.0)
+	_divider.position = Vector2(480.0 - 92.0, 182.0)
 	_divider.modulate.a = 0.0
 	_divider.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_poem_root.add_child(_divider)
 
-	var line_y_positions: Array[float] = [182.0, 218.0, 254.0, 304.0]
+	var line_y_positions: Array[float] = [228.0, 272.0, 316.0, 378.0]
 	for i in range(POEM_LINES.size()):
 		var is_last: bool = (i == POEM_LINES.size() - 1)
 		var col: Color = Color(0.92, 0.90, 0.93, 1.0) if is_last else Color(0.83, 0.80, 0.75, 1.0)
-		var sz: int = 18 if is_last else 16
+		var sz: int = 22 if is_last else 20
 		var lbl := _make_centered_label(POEM_LINES[i], body_font, sz, col, line_y_positions[i])
 		_poem_root.add_child(lbl)
 		_line_labels.append(lbl)
@@ -247,7 +247,7 @@ func _make_centered_label(text_str: String, font_res: Font, font_sz: int, col: C
 	lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	lbl.position = Vector2(24.0, y_pos)
-	lbl.size = Vector2(720.0, 32.0)
+	lbl.size = Vector2(912.0, 38.0)
 	lbl.add_theme_font_override("font", font_res)
 	lbl.add_theme_font_size_override("font_size", font_sz)
 	lbl.add_theme_color_override("font_color", col)
@@ -358,7 +358,7 @@ func _begin_rope_act() -> void:
 	_fade_rect.color = Color(0.015, 0.014, 0.022, 1.0)
 	_poem_root.visible = false
 	_rope_root.visible = true
-	_rope_camera.zoom = Vector2.ONE
+	_rope_camera.zoom = Vector2(1.25, 1.25)
 	_rope_camera.position = Vector2(384.0, 216.0)
 
 	# Seed two withered autumn leaves already drifting across the starry night
@@ -368,7 +368,7 @@ func _begin_rope_act() -> void:
 	if _cam_tween and _cam_tween.is_valid():
 		_cam_tween.kill()
 	_cam_tween = create_tween()
-	_cam_tween.tween_property(_rope_camera, "zoom", Vector2(1.035, 1.035), 9.2).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	_cam_tween.tween_property(_rope_camera, "zoom", Vector2(1.294, 1.294), 9.2).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	_cam_tween.parallel().tween_property(_rope_camera, "position", Vector2(384.0, 212.0), 9.2).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 
 	if _fade_tween and _fade_tween.is_valid():

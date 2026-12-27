@@ -9,6 +9,7 @@ const PATH_FALLEN_ROPE_DROP := "res://assets/sprites/fallen_rope_drop.png"
 @onready var wind_layer: Node2D = $WindLayer
 @onready var ember_particles: CPUParticles2D = $EmberParticles
 @onready var ash_particles: CPUParticles2D = $AmbientAshParticles
+@onready var spore_particles: CPUParticles2D = $EtherealSporeParticles
 @onready var foliage_meadow: Node2D = $FoliageMeadow
 @onready var fade_rect: ColorRect = $FadeLayer/FadeRect
 @onready var hodan: HodanPlayer = $Hodan
@@ -74,9 +75,9 @@ func _setup_campfire_light_texture() -> void:
 		return
 	var grad := Gradient.new()
 	grad.colors = PackedColorArray([
-		Color(1.0, 0.72, 0.34, 1.0),
-		Color(0.95, 0.42, 0.16, 0.55),
-		Color(0.5, 0.14, 0.06, 0.0)
+		Color(0.95, 0.62, 0.34, 0.88),
+		Color(0.82, 0.38, 0.18, 0.40),
+		Color(0.38, 0.14, 0.08, 0.0)
 	])
 	grad.offsets = PackedFloat32Array([0.0, 0.42, 1.0])
 
@@ -185,27 +186,27 @@ func _tick_opening_cutscene(delta: float) -> void:
 				hodan.cutscene_set_pose("branch_untie", 1, 0)
 
 		CutsceneStep.UNTIE_ROPE:
-			# Full keyframe sequence anchored solidly on the branch (ZERO body sliding!)
-			if _untie_stage == 0 and _step_timer >= 0.45:
+			# 100% hand-drawn 5-frame sequence anchored solidly on the branch (ZERO body sliding!)
+			# 0:sit stillness -> 1:hands part cloak -> 2:both hands grip knot -> 3:pulling knot open -> 4:bowed watching fall
+			if _untie_stage == 0 and _step_timer >= 0.50:
 				_untie_stage = 1
-				hodan.cutscene_set_pose("branch_untie", 1, 1) # leans forward, hand parts cloak
-			elif _untie_stage == 1 and _step_timer >= 1.10:
+				hodan.cutscene_set_pose("branch_untie", 1, 1) # parting dark cloak softly
+			elif _untie_stage == 1 and _step_timer >= 1.25:
 				_untie_stage = 2
-				hodan.cutscene_set_pose("branch_untie", 1, 2) # both hands reach & grip knot
-			elif _untie_stage == 2 and _step_timer >= 1.75:
+				hodan.cutscene_set_pose("branch_untie", 1, 2) # both hands grip & loosen knot
+			elif _untie_stage == 2 and _step_timer >= 1.95:
 				_untie_stage = 3
-				hodan.cutscene_set_pose("branch_untie", 1, 3) # Tug 1 on knot
+				hodan.cutscene_set_pose("branch_untie", 1, 3) # Tug 1 pulling knot open
 				_pulse_hanging_rope_tug()
-			elif _untie_stage == 3 and _step_timer >= 2.35:
+			elif _untie_stage == 3 and _step_timer >= 2.60:
 				_untie_stage = 4
 				hodan.cutscene_set_pose("branch_untie", 1, 2) # re-grip knot
-			elif _untie_stage == 4 and _step_timer >= 2.95:
+			elif _untie_stage == 4 and _step_timer >= 3.20:
 				_untie_stage = 5
-				hodan.cutscene_set_pose("branch_untie", 1, 3) # Tug 2 (heavier pull!)
+				hodan.cutscene_set_pose("branch_untie", 1, 3) # Tug 2 (final pull!)
 				_pulse_hanging_rope_tug()
-			elif _untie_stage == 5 and _step_timer >= 3.55:
+			elif _untie_stage == 5 and _step_timer >= 3.80:
 				_untie_stage = 6
-				hodan.cutscene_set_pose("branch_untie", 1, 4) # knot slips loose!
 				if hanging_rope:
 					hanging_rope.visible = false
 				_spawn_hemp_dust(Vector2(220.0, 196.0), 10)
@@ -215,8 +216,8 @@ func _tick_opening_cutscene(delta: float) -> void:
 				_step_timer = 0.0
 
 		CutsceneStep.ROPE_FALLING:
-			if _step_timer >= 0.35:
-				hodan.cutscene_set_pose("branch_untie", 1, 5) # head tilted down watching rope fall
+			if _step_timer >= 0.25:
+				hodan.cutscene_set_pose("branch_untie", 1, 4) # hands resting on knees, head bowed watching rope fall
 
 			if is_instance_valid(_falling_rope_spr):
 				_falling_rope_vy = minf(_falling_rope_vy + 700.0 * delta, 440.0)
@@ -295,30 +296,28 @@ func _tick_opening_cutscene(delta: float) -> void:
 				_bind_stage = 0
 
 		CutsceneStep.PICKUP_AND_BIND:
-			# Full 6-frame keyposed kneeling, picking up rope, drawing dull rusted sickle & knotting it!
+			# 100% hand-drawn 5-frame sequence:
+			# 0:kneel -> 1:reach down to moss -> 2:hold coiled rope in both hands -> 3:tie onto dull rusted sickle -> 4:cinch tight & half-rise!
 			if _bind_stage == 0 and _step_timer >= 0.70:
 				_bind_stage = 1
-				hodan.cutscene_set_pose("pickup_bind", 1, 1) # reaches hand down onto coiled rope
-			elif _bind_stage == 1 and _step_timer >= 1.35:
+				hodan.cutscene_set_pose("pickup_bind", 1, 1) # reaches delicate hand down onto coiled rope
+			elif _bind_stage == 1 and _step_timer >= 1.50:
 				_bind_stage = 2
 				if is_instance_valid(_ground_rope_spr):
 					_ground_rope_spr.queue_free()
 					_ground_rope_spr = null
 				_spawn_hemp_dust(Vector2(224.0, 378.0), 6)
-				hodan.cutscene_set_pose("pickup_bind", 1, 2) # lifts coiled rope into both hands
-			elif _bind_stage == 2 and _step_timer >= 2.25:
+				hodan.cutscene_set_pose("pickup_bind", 1, 2) # lifts coiled brown hemp rope into both hands
+			elif _bind_stage == 2 and _step_timer >= 2.55:
 				_bind_stage = 3
-				hodan.cutscene_set_pose("pickup_bind", 1, 3) # draws dull rusted iron sickle from cloak
-			elif _bind_stage == 3 and _step_timer >= 3.25:
-				_bind_stage = 4
-				hodan.cutscene_set_pose("pickup_bind", 1, 4) # both hands tie rope onto sickle ring
+				hodan.cutscene_set_pose("pickup_bind", 1, 3) # draws dull rusted sickle & ties hemp rope onto pommel ring
 				_spawn_hemp_dust(hodan.global_position + Vector2(22.0, -32.0), 5)
-			elif _bind_stage == 4 and _step_timer >= 4.40:
-				_bind_stage = 5
-				hodan.cutscene_set_pose("pickup_bind", 1, 5) # pulls knot taut with both hands!
-				_spawn_hemp_dust(hodan.global_position + Vector2(24.0, -34.0), 4)
-			elif _step_timer >= 5.35:
-				# Rises slowly & begins solemn walk toward campfire while wrapping rope around hands!
+			elif _bind_stage == 3 and _step_timer >= 4.05:
+				_bind_stage = 4
+				hodan.cutscene_set_pose("pickup_bind", 1, 4) # pulls knot taut & begins rising to stand!
+				_spawn_hemp_dust(hodan.global_position + Vector2(24.0, -36.0), 4)
+			elif _step_timer >= 5.15:
+				# Steps smoothly from half-rise into the 8-frame hand-drawn walk_wrap sequence!
 				_cutscene_step = CutsceneStep.WALK_AND_WRAP
 				_step_timer = 0.0
 				if hodan.camera:
@@ -409,20 +408,26 @@ func _spawn_hemp_dust(world_pos: Vector2, count: int) -> void:
 # AMBIENT WORLD SYSTEMS (Campfire, Ash, Sweeping Wind Gusts)
 # =========================================================
 func _follow_ambient_ash() -> void:
-	if ash_particles and hodan:
-		ash_particles.position.x = clampf(hodan.global_position.x, 384.0, 1536.0)
+	if not hodan:
+		return
+	var half_w: float = get_viewport().get_visible_rect().size.x * 0.5
+	var follow_x := clampf(hodan.global_position.x, half_w, 1920.0 - half_w)
+	if ash_particles:
+		ash_particles.position.x = follow_x
+	if spore_particles:
+		spore_particles.position.x = follow_x
 
 
 func _update_campfire_light() -> void:
 	if not campfire_light:
 		return
 	var flicker := (
-		sin(_time * 11.5) * 0.07
-		+ sin(_time * 23.0 + 1.3) * 0.04
-		+ sin(_time * 4.2) * 0.05
+		sin(_time * 9.5) * 0.045
+		+ sin(_time * 19.0 + 1.3) * 0.025
+		+ sin(_time * 3.8) * 0.035
 	)
-	campfire_light.energy = 1.35 + flicker
-	campfire_light.texture_scale = 1.45 + flicker * 0.3
+	campfire_light.energy = 0.66 + flicker
+	campfire_light.texture_scale = 1.14 + flicker * 0.22
 
 
 func _update_wind_system(delta: float) -> void:
@@ -435,6 +440,9 @@ func _update_wind_system(delta: float) -> void:
 
 	if foliage_meadow and foliage_meadow.has_method(&"set_wind_gust"):
 		foliage_meadow.call(&"set_wind_gust", _gust_strength)
+
+	if hodan and hodan.has_method(&"set_wind_gust"):
+		hodan.call(&"set_wind_gust", _gust_strength, 1.0)
 
 	if ember_particles:
 		ember_particles.gravity = Vector2(20.0 + _gust_strength * 44.0, -42.0)
@@ -457,16 +465,17 @@ func _spawn_wind_gust() -> void:
 	spr.fps = randf_range(7.5, 10.5)
 	spr.loop = false
 	spr.destroy_on_finish = true
-	spr.modulate = Color(1.0, 0.94, 0.88, randf_range(0.45, 0.78))
+	spr.modulate = Color(0.86, 0.88, 0.94, randf_range(0.36, 0.62))
 
 	var mat := CanvasItemMaterial.new()
 	mat.light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED
 	spr.material = mat
 
 	var cam := get_viewport().get_camera_2d()
-	var center_x := cam.get_screen_center_position().x if cam else 384.0
-	var x_start := center_x + randf_range(-340.0, 120.0)
-	var y_pos := randf_range(96.0, 315.0)
+	var half_w: float = get_viewport().get_visible_rect().size.x * 0.5
+	var center_x := cam.get_screen_center_position().x if cam else half_w
+	var x_start := center_x + randf_range(-half_w + 20.0, 160.0)
+	var y_pos := randf_range(-30.0, 315.0)
 	spr.position = Vector2(x_start, y_pos)
 
 	var s := randf_range(0.85, 1.2)
