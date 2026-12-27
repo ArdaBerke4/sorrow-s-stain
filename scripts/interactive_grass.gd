@@ -76,6 +76,14 @@ func set_wind_gust(strength: float) -> void:
 	_wind_gust_boost = strength
 
 
+func apply_external_sway(impulse_x: float) -> void:
+	_bend_vel += impulse_x * 68.0 * bend_sensitivity
+	_squash = maxf(_squash, 0.22)
+	if _rustle_cooldown <= 0.0:
+		_spawn_grass_rustle(signf(impulse_x) if absf(impulse_x) > 0.01 else 1.0, true)
+		_rustle_cooldown = 0.28
+
+
 func _process(delta: float) -> void:
 	if not _mat:
 		return

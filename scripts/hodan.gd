@@ -49,6 +49,25 @@ const TEX_GLIDE     := preload("res://assets/sprites/hodan_glide_sheet.png")
 const TEX_DROP      := preload("res://assets/sprites/hodan_drop_sheet.png")
 const TEX_LAND      := preload("res://assets/sprites/hodan_land_sheet.png")
 const TEX_SIT       := preload("res://assets/sprites/hodan_sit_sheet.png")
+const COMBAT_SCRIPT := preload("res://scripts/rope_sickle_combat.gd")
+
+const PATH_BRANCH_UNTIE := "res://assets/sprites/hodan_branch_untie_sheet.png"
+const PATH_PICKUP_BIND  := "res://assets/sprites/hodan_pickup_bind_sheet.png"
+const PATH_WALK_WRAP    := "res://assets/sprites/hodan_walk_wrap_sheet.png"
+const PATH_COMBAT_POSES := "res://assets/sprites/hodan_combat_poses_sheet.png"
+
+# Pixel-exact hand/wrist anchor coordinates measured directly on the 8 hand-drawn 160x136 combat poses!
+# 0:LowCoil  1:Thrust  2:TautWhipHold  3:YankRecoil  4:HighWindUp  5:ThrowRelease  6:AirPogo  7:LowSweep
+const COMBAT_HAND_ANCHORS: Array[Vector2] = [
+	Vector2(-18.0, -56.0),
+	Vector2( 36.0, -68.0),
+	Vector2( 36.0, -70.0),
+	Vector2( 22.0, -64.0),
+	Vector2(-20.0, -62.0),
+	Vector2( 38.0, -67.0),
+	Vector2( 20.0, -34.0),
+	Vector2( 38.0, -40.0),
+]
 
 @onready var sprite: Sprite2D = $Sprite2D
 @onready var col_shape: CollisionShape2D = $CollisionShape2D
@@ -103,11 +122,38 @@ var _anim_ping_pong: bool = false
 var _anim_dir: int = 1
 var _walk_distance: float = 0.0
 var _prev_x: float = 0.0
+var _cutscene_active: bool = false
+var _combat: Node2D
+var _tex_branch_untie: Texture2D
+var _tex_pickup_bind: Texture2D
+var _tex_walk_wrap: Texture2D
+var _tex_combat_poses: Texture2D
+
+
+static func _load_tex_safe(res_path: String) -> Texture2D:
+	if ResourceLoader.exists(res_path):
+		var res := ResourceLoader.load(res_path)
+		if res is Texture2D:
+			return res as Texture2D
+	var img := Image.load_from_file(ProjectSettings.globalize_path(res_path))
+	if img and not img.is_empty():
+		return ImageTexture.create_from_image(img)
+	return null
 
 
 func _ready() -> void:
 	_prev_x = global_position.x
 	_set_wing_wind_active(false)
+
+	_tex_branch_untie = _load_tex_safe(PATH_BRANCH_UNTIE)
+	_tex_pickup_bind  = _load_tex_safe(PATH_PICKUP_BIND)
+	_tex_walk_wrap    = _load_tex_safe(PATH_WALK_WRAP)
+	_tex_combat_poses = _load_tex_safe(PATH_COMBAT_POSES)
+
+	_combat = COMBAT_SCRIPT.new()
+	_combat.name = "RopeSickleCombat"
+	add_child(_combat)
+
 	if start_sitting:
 		_state = State.SIT
 		_facing = 1
@@ -118,13 +164,128 @@ func _ready() -> void:
 		_set_anim("idle")
 
 
+func set_cutscene_mode(active: bool) -> void:
+	_cutscene_active = active
+	if active:
+		velocity = Vector2.ZERO
+		_set_wing_wind_active(false)
+		_set_slide_hitbox(false)
+
+
+func unlock_rope_sickle() -> void:
+	if _combat:
+		_combat.set("weapon_unlocked", true)
+
+
+func get_combat_hand_local() -> Vector2:
+	var f_idx: int = sprite.frame
+	if _combat and bool(_combat.call(&"is_busy")):
+		f_idx = int(_combat.call(&"get_desired_anim_frame"))
+	var idx: int = clampi(f_idx, 0, COMBAT_HAND_ANCHORS.size() - 1)
+	var pt: Vector2 = COMBAT_HAND_ANCHORS[idx]
+	return Vector2(pt.x * float(_facing), pt.y)
+
+
+func pulse_sprite_squash(target_scale: Vector2) -> void:
+	if not sprite:
+		return
+	sprite.scale = target_scale
+	sprite.position.y = -64.0 * target_scale.y
+	var tw := create_tween()
+	tw.set_parallel(true)
+	tw.tween_property(sprite, "scale", Vector2.ONE, 0.12).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.tween_property(sprite, "position:y", -64.0, 0.12).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+
+
+func cutscene_set_pose(anim_name: String, facing: int = 1, frame_override: int = -1) -> void:
+	velocity = Vector2.ZERO
+	_facing = facing
+	sprite.flip_h = _facing < 0
+	_set_anim(anim_name)
+	if frame_override >= 0:
+		_anim_fps = 0.0
+		sprite.frame = clampi(frame_override, 0, maxi(0, sprite.hframes - 1))
+
+
+func cutscene_walk_step(move_dx: float, delta: float, anim_name: String = "run") -> void:
+	if absf(move_dx) > 0.001:
+		_facing = 1 if move_dx > 0.0 else -1
+		sprite.flip_h = _facing < 0
+	velocity = Vector2(move_dx / maxf(0.001, delta), 0.0)
+	global_position.x += move_dx
+	_set_anim(anim_name)
+	_walk_distance += absf(move_dx)
+	var px_per_frame := maxf(4.0, stride_cycle_pixels / float(maxi(1, sprite.hframes)))
+	while _walk_distance >= px_per_frame:
+		_walk_distance -= px_per_frame
+		sprite.frame = (sprite.frame + 1) % maxi(1, sprite.hframes)
+
+
+func cutscene_sit_at_campfire() -> void:
+	_state = State.SIT
+	velocity = Vector2.ZERO
+	_facing = 1
+	sprite.flip_h = false
+	_set_anim("sit")
+
+
+func apply_pogo_bounce() -> void:
+	velocity.y = -420.0
+	_state = State.JUMP_RISE
+	_coyote_timer = 0.0
+	_air_time = 0.0
+	_set_anim("rise")
+	_spawn_dust("jump")
+
+
 func _physics_process(delta: float) -> void:
+	if _cutscene_active:
+		_tick_anim(delta)
+		if _combat:
+			_combat.call(&"tick_combat", delta, self, _facing, false, false, false)
+		return
+
 	var dir := Input.get_axis("move_left", "move_right")
 	var jump_pressed := Input.is_action_just_pressed("jump") or Input.is_action_just_pressed("move_up")
 	var jump_held := Input.is_action_pressed("jump") or Input.is_action_pressed("move_up")
 	var jump_released := Input.is_action_just_released("jump") or Input.is_action_just_released("move_up")
 	var down_pressed := Input.is_action_just_pressed("move_down")
+	var down_held := Input.is_action_pressed("move_down")
 	var interact_pressed := Input.is_action_just_pressed("interact")
+	var light_attack_pressed := Input.is_action_just_pressed("attack_light")
+	var throw_attack_pressed := Input.is_action_just_pressed("attack_throw")
+
+	# Grapple pull overrides standard movement while zipping along the taut rope!
+	if _combat and bool(_combat.call(&"is_grappling")):
+		_set_wing_wind_active(false)
+		velocity = _combat.call(&"get_grapple_velocity", global_position)
+		move_and_slide()
+		_set_anim("rise")
+		_combat.call(&"tick_combat", delta, self, _facing, true, false, false)
+		_update_camera_lookahead(delta)
+		return
+
+	# Process Rope-Sickle Combat Inputs (LMB: 3-hit combo, RMB: aimed extended throw)
+	if _combat:
+		if throw_attack_pressed:
+			if _state == State.SIT:
+				_state = State.IDLE
+				_set_anim("idle")
+			var new_f: int = int(_combat.call(&"request_rope_throw", self, get_global_mouse_position()))
+			if new_f != 0:
+				_facing = new_f
+				sprite.flip_h = _facing < 0
+				if not is_on_floor():
+					velocity.y = minf(velocity.y, 40.0)
+		elif light_attack_pressed:
+			if _state == State.SIT:
+				_state = State.IDLE
+				_set_anim("idle")
+			if absf(dir) > 0.15 and _state != State.SLIDE:
+				_facing = 1 if dir > 0.0 else -1
+				sprite.flip_h = _facing < 0
+			_combat.call(&"request_light_attack", self, _facing, not is_on_floor(), down_held, _state == State.SLIDE)
+		_combat.call(&"tick_combat", delta, self, _facing, not is_on_floor(), down_held, _state == State.SLIDE)
 
 	_slide_cooldown_timer = maxf(0.0, _slide_cooldown_timer - delta)
 	if jump_pressed:
@@ -349,16 +510,20 @@ func _physics_process(delta: float) -> void:
 	# ---------------------------------------------------------
 	# 6. HORIZONTAL MOVEMENT + SMOOTH LEFT <-> RIGHT TURNAROUND
 	# ---------------------------------------------------------
+	var combat_locked: bool = (_combat != null and bool(_combat.call(&"is_busy")))
 	if absf(dir) > 0.05:
-		var top_speed := glide_speed if is_gliding else move_speed
+		var combat_speed_mult: float = 1.0
+		if combat_locked and is_on_floor():
+			combat_speed_mult = float(_combat.call(&"get_movement_speed_scale"))
+		var top_speed := (glide_speed if is_gliding else move_speed) * combat_speed_mult
 		var target_vx := dir * top_speed
 		var new_facing := 1 if dir > 0.0 else -1
 		var is_reversing_facing := (new_facing != _facing)
 		var is_turning := (absf(velocity.x) > 15.0) and (signf(dir) != signf(velocity.x))
 
 		# Trigger smooth turnaround pivot on ANY left <-> right reversal on the ground
-		# (both from Idle and while walking/running!)
-		if is_on_floor() and is_reversing_facing and _state in [State.IDLE, State.RUN_START, State.RUN, State.RUN_STOP, State.LAND]:
+		# (locked cleanly while committed to a heavy whip swing!)
+		if not combat_locked and is_on_floor() and is_reversing_facing and _state in [State.IDLE, State.RUN_START, State.RUN, State.RUN_STOP, State.LAND]:
 			_state = State.TURN
 			_turn_target_facing = new_facing
 			var fast_turn := absf(velocity.x) > 65.0
@@ -367,7 +532,7 @@ func _physics_process(delta: float) -> void:
 			_set_anim("turn")
 			if fast_turn:
 				_spawn_dust("turn")
-		elif _state == State.TURN and new_facing != _turn_target_facing:
+		elif not combat_locked and _state == State.TURN and new_facing != _turn_target_facing:
 			# Allow re-reversing cleanly mid-turn
 			_turn_target_facing = new_facing
 			_turn_timer = _turn_total_duration
@@ -379,14 +544,15 @@ func _physics_process(delta: float) -> void:
 			accel = air_accel * (1.25 if is_turning else 1.0)
 		velocity.x = move_toward(velocity.x, target_vx, accel * delta)
 
-		if _state == State.TURN:
-			# Flip sprite right at the midpoint of the 3-frame cloak-whip pivot!
-			if _turn_timer <= _turn_total_duration * 0.5:
-				_facing = _turn_target_facing
+		if not combat_locked:
+			if _state == State.TURN:
+				# Flip sprite right at the midpoint of the 3-frame cloak-whip pivot!
+				if _turn_timer <= _turn_total_duration * 0.5:
+					_facing = _turn_target_facing
+					sprite.flip_h = _facing < 0
+			else:
+				_facing = new_facing
 				sprite.flip_h = _facing < 0
-		else:
-			_facing = new_facing
-			sprite.flip_h = _facing < 0
 	else:
 		var decel := ground_friction if is_on_floor() else air_friction
 		velocity.x = move_toward(velocity.x, 0.0, decel * delta)
@@ -408,7 +574,15 @@ func _physics_process(delta: float) -> void:
 	# ---------------------------------------------------------
 	# 7. STATE & ANIMATION SELECTION + WING WIND VFX
 	# ---------------------------------------------------------
-	if not is_on_floor():
+	var combat_anim: String = ""
+	if _combat and bool(_combat.call(&"is_busy")) and _state != State.SLIDE:
+		combat_anim = str(_combat.call(&"get_desired_anim_name"))
+
+	if combat_anim != "":
+		_set_wing_wind_active(false)
+		_set_anim(combat_anim)
+		sprite.frame = clampi(int(_combat.call(&"get_desired_anim_frame")), 0, maxi(0, sprite.hframes - 1))
+	elif not is_on_floor():
 		if _state == State.DROP_THROUGH:
 			_set_wing_wind_active(false)
 			_drop_timer -= delta
@@ -696,6 +870,26 @@ func _set_anim(anim_name: String) -> void:
 			sprite.hframes = 4
 			_anim_fps = 3.8
 			_anim_ping_pong = true
+		"branch_untie":
+			sprite.texture = _tex_branch_untie
+			sprite.hframes = 6
+			_anim_fps = 0.0
+			_anim_loop = false
+		"pickup_bind":
+			sprite.texture = _tex_pickup_bind
+			sprite.hframes = 6
+			_anim_fps = 0.0
+			_anim_loop = false
+		"walk_wrap":
+			sprite.texture = _tex_walk_wrap
+			sprite.hframes = 8
+			_anim_fps = 0.0
+			_walk_distance = 0.0
+		"combat_poses":
+			sprite.texture = _tex_combat_poses
+			sprite.hframes = 8
+			_anim_fps = 0.0
+			_anim_loop = false
 
 
 func _tick_anim(delta: float) -> void:
