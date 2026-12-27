@@ -93,7 +93,7 @@ func _build_organic_meadow() -> void:
 		for i in range(3):
 			var tex: Texture2D = TEX_GRASS_B if i == 1 else TEX_GRASS_A
 			var pos := Vector2(fx + _rng.randf_range(-24.0, 24.0), ground_y + _rng.randf_range(8.0, 14.0))
-			var sc := _rng.randf_range(1.22, 1.48)
+			var sc := _rng.randf_range(1.0, 1.25)
 			_add_tuft(
 				tex,
 				pos,
@@ -124,7 +124,7 @@ func _build_organic_meadow() -> void:
 			var lx: float = l["x"] + _rng.randf_range(-46.0, 46.0)
 			var is_flower := (i == 1)
 			var tex: Texture2D = _species_texture(l["species"]) if is_flower else (TEX_GRASS_A if _rng.randf() < 0.7 else TEX_BRAMBLE)
-			var sc := _rng.randf_range(0.62, 0.84)
+			var sc := _rng.randf_range(0.85, 1.0)
 			var tint := Color(0.84, 0.86, 0.90, 1.0) if is_flower else Color(0.68, 0.68, 0.72, 1.0)
 			var glow_col := _species_glow_color(l["species"])
 			_add_tuft(
@@ -145,7 +145,7 @@ func _build_organic_meadow() -> void:
 func _spawn_ground_clump(cx: float, radius: float, count: int, species: String, flower_count: int) -> void:
 	# Mother plant (tallest grass/reed anchor near clump core)
 	var mother_x := cx + _rng.randf_range(-radius * 0.2, radius * 0.2)
-	var mother_sc := _rng.randf_range(1.02, 1.22)
+	var mother_sc := _rng.randf_range(1.0, 1.12)
 	_add_tuft(
 		TEX_GRASS_B,
 		Vector2(mother_x, ground_y + _rng.randf_range(-2.0, 2.0)),
@@ -165,7 +165,7 @@ func _spawn_ground_clump(cx: float, radius: float, count: int, species: String, 
 		var gx := clampf(cx + spread, 72.0, 1892.0)
 		var dist_frac := absf(spread) / maxf(1.0, radius)
 		# Taller near core, shorter at outer edges (Mother & Child taper!)
-		var sc := lerpf(_rng.randf_range(0.88, 1.12), _rng.randf_range(0.60, 0.84), dist_frac)
+		var sc := lerpf(_rng.randf_range(0.95, 1.05), _rng.randf_range(0.82, 0.94), dist_frac)
 		var r := _rng.randf()
 		var tex: Texture2D = TEX_GRASS_A if r < 0.52 else (TEX_GRASS_B if r < 0.80 else TEX_BRAMBLE)
 		var in_front := _rng.randf() < 0.42
@@ -192,7 +192,7 @@ func _spawn_ground_clump(cx: float, radius: float, count: int, species: String, 
 		var g_sc := _species_glow_scale(species)
 		for fi in range(flower_count):
 			var fx := clampf(colony_center + _rng.randf_range(-16.0, 16.0), 80.0, 1884.0)
-			var sc := _rng.randf_range(0.78, 1.04)
+			var sc := _rng.randf_range(0.92, 1.04)
 			var in_front := (fi == 0 and _rng.randf() < 0.5)
 			var fy := ground_y + (_rng.randf_range(1.0, 4.0) if in_front else _rng.randf_range(-2.0, 1.0))
 			# Hero blossom emits full pale luminescence; secondary blossom adds a soft whisper halo!
@@ -220,7 +220,7 @@ func _spawn_back_clump(cx: float, cy: float, radius: float, count: int, species:
 		var spread := (_rng.randf() - _rng.randf()) * radius
 		var bx := clampf(cx + spread, 85.0, 1880.0)
 		var by := cy + _rng.randf_range(-3.0, 4.0)
-		var sc := _rng.randf_range(0.56, 0.78)
+		var sc := _rng.randf_range(0.82, 0.96)
 		var is_flower := (species != "none" and i == 0)
 		var tex: Texture2D = _species_texture(species) if is_flower else (TEX_GRASS_B if _rng.randf() < 0.55 else TEX_GRASS_A)
 		var fade := _rng.randf_range(0.38, 0.50)

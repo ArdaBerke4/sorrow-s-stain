@@ -61,6 +61,7 @@ var _last_is_airborne: bool = false
 var _last_is_sliding: bool = false
 var _last_is_sprinting: bool = false
 var _owner_speed_x: float = 0.0
+var _owner_move_input: bool = false
 var _body_facing: int = 1
 
 # Smooth mountain wind coupling (opening_summit -> hodan -> combat -> VerletRope)
@@ -68,7 +69,7 @@ var _target_wind: float = 0.0
 var _smoothed_wind: float = 0.0
 var _wind_dir_x: float = 1.0
 
-var _smoothed_hand_local: Vector2 = Vector2(10.0, -48.0)
+var _smoothed_hand_local: Vector2 = Vector2(9.0, -35.0)
 var _hand_anchor_ready: bool = false
 var _rmb_queued_release: bool = false
 var _snap_released_projectile: bool = false
@@ -152,7 +153,7 @@ func _ready() -> void:
 
 	_rope_line = Line2D.new()
 	_rope_line.name = "VerletHempRope"
-	_rope_line.width = 2.4
+	_rope_line.width = 2.5
 	_rope_line.z_index = 1
 	_rope_line.texture = _tex_rope_tile
 	_rope_line.texture_mode = Line2D.LINE_TEXTURE_TILE
@@ -169,7 +170,7 @@ func _ready() -> void:
 	_sickle_sprite.z_index = 2
 	_sickle_sprite.texture = _tex_sickle
 	_sickle_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	_sickle_sprite.scale = Vector2(0.98, 0.98)
+	_sickle_sprite.scale = Vector2(0.78, 0.78)
 	_sickle_sprite.visible = false
 	add_child(_sickle_sprite)
 
@@ -305,9 +306,9 @@ func get_desired_anim_name() -> String:
 				return ""
 			return "air_whip" if _last_is_airborne else "whip3"
 		Mode.THROW_EXTEND, Mode.THROW_APEX, Mode.THROW_RETRACT, Mode.RMB_SHEATHE:
-			# When standing still on the ground, hold natural full-body throw follow-through & catch!
-			# The instant Hodan walks, sprints, slides, or jumps -> seamlessly releases into full locomotion!
-			if not _last_is_airborne and not _last_is_sliding and not _last_is_sprinting and _owner_speed_x <= 24.0:
+			# Hold Hodan's forward-leaning throw follow-through & catch while not actively walking/running;
+			# the instant the player presses A/D, jumps, slides, or sprints -> seamlessly releases into full locomotion!
+			if not _last_is_airborne and not _last_is_sliding and not _last_is_sprinting and not _owner_move_input:
 				return "whip3"
 			return ""
 		Mode.PULL_ENEMY, Mode.PULL_EXECUTION, Mode.ZIP_CLEAVE:
@@ -456,7 +457,7 @@ func trigger_vault_kick(owner_body: CharacterBody2D, steer_dir: float) -> Vector
 # PUBLIC COMBAT TRIGGERS
 # ---------------------------------------------------------
 func _compute_aim_dir(owner_body: CharacterBody2D, aim_world_pos: Vector2, is_airborne: bool, use_deadzone: bool = false) -> Vector2:
-	var origin_world: Vector2 = owner_body.global_position + Vector2(0.0, -56.0)
+	var origin_world: Vector2 = owner_body.global_position + Vector2(0.0, -36.0)
 	var delta_vec: Vector2 = aim_world_pos - origin_world
 	if delta_vec.length_squared() < 16.0:
 		delta_vec = Vector2(float(_facing), 0.0)
@@ -563,6 +564,30 @@ func _reset_strike_flags() -> void:
 	_already_hit.clear()
 
 
+func _process(_delta: float) -> void:
+	# Render-frame root weld: even at 120/144Hz or mid-squash tween, pin rope point[0] 100.0% to the rendered fist!
+	if _mode == Mode.NONE or not _rope_line or not _rope_line.visible or not _rope or not _rope.is_initialized():
+		return
+	var owner_b := get_parent() as CharacterBody2D
+	if owner_b:
+		reweld_rope_root_now(owner_b)
+
+
+func reweld_rope_root_now(owner_body: CharacterBody2D) -> void:
+	if not _rope_line or not _rope_line.visible or not _rope or not _rope.is_initialized():
+		return
+	var active_dir: int = _facing if locks_facing() else _body_facing
+	var cur_hand: Vector2 = _get_hand_anchor(owner_body) if get_desired_anim_name() != "" else _get_locomotion_hand_anchor(owner_body, active_dir)
+	_smoothed_hand_local = cur_hand
+	var hand_w: Vector2 = owner_body.global_position + cur_hand
+	_rope.pos[0] = hand_w
+	_rope.old_pos[0] = hand_w
+	var pts: PackedVector2Array = _rope_line.points
+	if pts.size() >= 1:
+		pts[0] = to_local(hand_w)
+		_rope_line.points = pts
+
+
 func tick_combat(
 	delta: float,
 	owner_body: CharacterBody2D,
@@ -571,13 +596,15 @@ func tick_combat(
 	holding_down: bool,
 	is_sliding: bool,
 	aim_world_pos: Vector2 = Vector2.ZERO,
-	rmb_held: bool = false
+	rmb_held: bool = false,
+	is_moving_input: bool = false
 ) -> int:
 	_time += delta
 	_last_is_airborne = is_airborne
 	_last_is_sliding = is_sliding
 	_last_is_sprinting = (owner_body.has_method(&"is_sprinting") and bool(owner_body.call(&"is_sprinting")))
 	_owner_speed_x = absf(owner_body.velocity.x)
+	_owner_move_input = is_moving_input
 	_body_facing = facing
 	_throw_cooldown_timer = maxf(0.0, _throw_cooldown_timer - delta)
 	_combo_reset_timer = maxf(0.0, _combo_reset_timer - delta)
@@ -611,15 +638,18 @@ func tick_combat(
 			_finish_action()
 			return request_light_attack(owner_body, target_aim, is_airborne, holding_down, is_sliding)
 
+	# Sync rendered sprite pose FIRST so the fist pixel & Verlet rope root match 100.0% on the EXACT same frame!
+	if owner_body.has_method(&"sync_combat_visual_pose"):
+		owner_body.call(&"sync_combat_visual_pose")
+
 	var active_dir: int = _facing if locks_facing() else _body_facing
 	var raw_hand: Vector2 = _get_hand_anchor(owner_body) if get_desired_anim_name() != "" else _get_locomotion_hand_anchor(owner_body, active_dir)
-	var instant_weld: bool = _mode in [Mode.RMB_DRAW, Mode.RMB_SPIN, Mode.THROW_WINDUP, Mode.THROW_WHIP_SNAP]
-	if instant_weld or not _hand_anchor_ready:
-		_smoothed_hand_local = raw_hand
-		_hand_anchor_ready = true
-	else:
-		_smoothed_hand_local = _smoothed_hand_local.lerp(raw_hand, clampf(delta * 32.0, 0.0, 1.0))
+	# ALWAYS instant-weld rope root to exact rendered fist (ZERO lerping lag, ZERO floating rope-to-hand gap!)
+	_smoothed_hand_local = raw_hand
+	_hand_anchor_ready = true
 	var hand_local: Vector2 = _smoothed_hand_local
+	var mode_before: Mode = _mode
+	var ret_facing: int = 0
 
 	match _mode:
 		Mode.WHIP_1:
@@ -639,13 +669,13 @@ func tick_combat(
 		Mode.SLIDE_REAP:
 			_tick_slide_reap(delta, owner_body, hand_local)
 		Mode.RMB_DRAW:
-			return _tick_rmb_draw(delta, owner_body, target_aim, hand_local, rmb_held)
+			ret_facing = _tick_rmb_draw(delta, owner_body, target_aim, hand_local, rmb_held)
 		Mode.RMB_SPIN:
-			return _tick_rmb_spin(delta, owner_body, target_aim, hand_local, rmb_held)
+			ret_facing = _tick_rmb_spin(delta, owner_body, target_aim, hand_local, rmb_held)
 		Mode.THROW_WINDUP:
-			return _tick_throw_windup(delta, owner_body, target_aim, hand_local)
+			ret_facing = _tick_throw_windup(delta, owner_body, target_aim, hand_local)
 		Mode.THROW_WHIP_SNAP:
-			return _tick_throw_whip_snap(delta, owner_body, hand_local)
+			ret_facing = _tick_throw_whip_snap(delta, owner_body, hand_local)
 		Mode.THROW_EXTEND:
 			_tick_throw_extend(delta, owner_body, hand_local)
 		Mode.THROW_APEX:
@@ -667,7 +697,22 @@ func tick_combat(
 			_sickle_sprite.visible = false
 			if prog >= 1.0:
 				_finish_action()
-	return 0
+
+	# If _mode switched mid-tick (e.g., THROW_APEX -> THROW_RETRACT or THROW_WINDUP -> THROW_WHIP_SNAP),
+	# re-sync sprite frame AND weld rope point[0] to the newly displayed fist so ZERO gap ever appears!
+	if _mode != mode_before and _mode != Mode.NONE:
+		if owner_body.has_method(&"sync_combat_visual_pose"):
+			owner_body.call(&"sync_combat_visual_pose")
+		if _rope_line.visible and _rope.is_initialized():
+			var post_dir: int = _facing if locks_facing() else _body_facing
+			var post_hand: Vector2 = _get_hand_anchor(owner_body) if get_desired_anim_name() != "" else _get_locomotion_hand_anchor(owner_body, post_dir)
+			_smoothed_hand_local = post_hand
+			var post_world: Vector2 = owner_body.global_position + post_hand
+			_rope.pos[0] = post_world
+			_rope.old_pos[0] = post_world
+			_rope_line.points = _rope.build_local_points(self)
+
+	return ret_facing
 
 
 # ---------------------------------------------------------
@@ -761,14 +806,17 @@ func _tick_rmb_draw(delta: float, owner_body: CharacterBody2D, aim_world_pos: Ve
 	var eased: float = 1.0 - pow(1.0 - t, 2.4)
 	var hand_world: Vector2 = owner_body.global_position + hand_local
 
-	_sickle_sprite.z_index = 2
-	_rope_line.z_index = 1
-	_rope_line.width = 2.2
+	# True Right-Handed Depth: Facing RIGHT -> near foreground (+2); Facing LEFT -> far right hand BEHIND cloak (-1)!
+	var far_left_hand: bool = active_dir < 0
+	_sickle_sprite.z_index = -1 if far_left_hand else 2
+	_rope_line.z_index = -1 if far_left_hand else 1
+	_rope_line.width = 2.8
+	var draw_tint: Color = Color(0.84, 0.86, 0.92, 1.0) if far_left_hand else Color.WHITE
 
 	_spin_ang_vel = lerpf(2.8, 7.6, eased)
 	_spin_angle = fposmod(_spin_angle + _spin_ang_vel * delta, TAU)
-	var rx: float = lerpf(6.0, 15.0, eased)
-	var ry: float = lerpf(7.0, 16.5, eased)
+	var rx: float = lerpf(5.0, 13.5, eased)
+	var ry: float = lerpf(6.0, 14.5, eased)
 	var radial := Vector2(cos(_spin_angle) * df * rx, sin(_spin_angle) * ry)
 	var orb_tangent := Vector2(-sin(_spin_angle) * df * rx, cos(_spin_angle) * ry)
 	var target_tip_world: Vector2 = hand_world + radial
@@ -782,7 +830,7 @@ func _tick_rmb_draw(delta: float, owner_body: CharacterBody2D, aim_world_pos: Ve
 	var desired_rot: float = tang.angle() + (0.35 if df > 0.0 else PI - 0.35)
 	_sickle_visual_rot = lerp_angle(_sickle_visual_rot, desired_rot, clampf(delta * 20.0, 0.0, 1.0))
 	_sickle_sprite.flip_h = active_dir < 0
-	_render_verlet_visuals(_sickle_visual_rot, lerpf(0.62, 0.86, eased), eased, eased, Color.WHITE)
+	_render_verlet_visuals(_sickle_visual_rot, lerpf(0.56, 0.78, eased), eased, eased, draw_tint)
 
 	if t >= 1.0:
 		if _rmb_queued_release:
@@ -812,20 +860,22 @@ func _tick_rmb_spin(delta: float, owner_body: CharacterBody2D, aim_world_pos: Ve
 	_spin_angle = fposmod(_spin_angle + _spin_ang_vel * delta, TAU)
 
 	var hand_world: Vector2 = owner_body.global_position + hand_local
-	var rx: float = lerpf(15.0, 21.5, _spin_ratio)
-	var ry: float = lerpf(16.5, 23.0, _spin_ratio)
-	# Exact mirrored orbit matching sprite.flip_h (clockwise facing right, counter-clockwise facing left!)
+	var rx: float = lerpf(13.5, 19.0, _spin_ratio)
+	var ry: float = lerpf(14.5, 20.5, _spin_ratio)
+	# Exact mirrored orbit welded to TRUE RIGHT FIST (in front when facing right, behind cloak when facing left!)
 	var radial := Vector2(cos(_spin_angle) * df * rx, sin(_spin_angle) * ry)
 	var orb_tangent := Vector2(-sin(_spin_angle) * df * rx, cos(_spin_angle) * ry)
 	var target_tip_world: Vector2 = hand_world + radial
 
-	# Subtle 3D depth sorting around Hodan's real gripping hand (front arc z=+2, back arc z=-1 behind cloak!)
+	# True Right-Handed 3D depth sorting:
+	# - Facing RIGHT (+1): Right hand is NEAR -> spins in front of cloak (z=+2 / -1 on back arc)
+	# - Facing LEFT  (-1): Right hand is FAR  -> ALWAYS spins cleanly BEHIND torso/cloak (z=-1) while near left arm stays bare!
 	var depth_01: float = clampf((cos(_spin_angle) + 1.0) * 0.5, 0.0, 1.0)
-	var in_front: bool = depth_01 >= 0.30
+	var in_front: bool = (active_dir > 0) and (depth_01 >= 0.30)
 	_sickle_sprite.z_index = 2 if in_front else -1
 	_rope_line.z_index = 1 if in_front else -1
-	var depth_tint: Color = Color.WHITE if in_front else Color(0.86, 0.88, 0.94, 1.0)
-	_rope_line.width = 2.2
+	var depth_tint: Color = Color.WHITE if in_front else Color(0.84, 0.86, 0.92, 1.0)
+	_rope_line.width = 2.8
 
 	# Real physical trailing air-drag + centrifugal bow so the hemp cord curves organically like a real whip!
 	var drag_n: Vector2 = -orb_tangent.normalized() if orb_tangent.length_squared() > 0.01 else Vector2.UP
@@ -833,12 +883,12 @@ func _tick_rmb_spin(delta: float, owner_body: CharacterBody2D, aim_world_pos: Ve
 	var bow_strength: float = lerpf(1150.0, 1850.0, _spin_ratio)
 	var spin_curve: Vector2 = drag_n * bow_strength + rad_n * lerpf(320.0, 560.0, _spin_ratio)
 	var leash_len: float = radial.length()
-	_rope.step(delta, hand_world, true, target_tip_world, maxf(12.0, leash_len * 1.16), 1.24, 0.72, spin_curve)
+	_rope.step(delta, hand_world, true, target_tip_world, maxf(10.0, leash_len * 1.16), 1.24, 0.72, spin_curve)
 
 	var desired_rot: float = orb_tangent.angle() + (0.35 if df > 0.0 else PI - 0.35)
 	_sickle_visual_rot = lerp_angle(_sickle_visual_rot, desired_rot, clampf(delta * 24.0, 0.0, 1.0))
 	_sickle_sprite.flip_h = active_dir < 0
-	_render_verlet_visuals(_sickle_visual_rot, lerpf(0.78, 0.90, depth_01), 1.0, 1.0, depth_tint)
+	_render_verlet_visuals(_sickle_visual_rot, lerpf(0.72, 0.82, depth_01), 1.0, 1.0, depth_tint)
 
 	if _spin_ratio >= 0.45:
 		_whirl_blur_sprite.visible = true
@@ -901,7 +951,7 @@ func _tick_throw_windup(delta: float, owner_body: CharacterBody2D, aim_world_pos
 	var back_loop_tip: Vector2 = hand_world + Vector2(-f * lerpf(12.0, 22.0, coil), lerpf(6.0, -10.0, coil))
 	_sickle_sprite.z_index = 2 if _facing > 0 else -1
 	_rope_line.z_index = 1 if _facing > 0 else -1
-	_rope_line.width = 2.4
+	_rope_line.width = 3.0
 	_rope.step(delta, hand_world, true, back_loop_tip, maxf(14.0, hand_world.distance_to(back_loop_tip) * 1.14), 1.16, 0.64)
 
 	var tang: Vector2 = _rope.get_tip_tangent()
@@ -946,6 +996,11 @@ func _tick_throw_whip_snap(delta: float, owner_body: CharacterBody2D, hand_local
 			# Inject physical transverse whip-crack wave down all 24 Verlet hemp segments!
 			var perp_up: Vector2 = Vector2(-_throw_dir.y, _throw_dir.x) * f
 			_rope.inject_whip_wave(-perp_up, lerpf(280.0, 400.0, _throw_charge_power), delta)
+
+			# Forward momentum pull as Hodan leans into the cast (reinforced by baked +4px forward lean on whip3 F3-F4!)
+			if not _last_is_sliding and not _last_is_sprinting:
+				var throw_pull_x: float = (76.0 if owner_body.is_on_floor() else 42.0) * lerpf(0.85, 1.15, _throw_charge_power)
+				owner_body.velocity.x = lerpf(owner_body.velocity.x, f * throw_pull_x, 0.72)
 
 			_pulse_body_juice(owner_body, Vector2(1.06, 0.94))
 			_spawn_spark_burst(owner_body.get_parent(), hand_world + _throw_dir * 16.0, _throw_dir, 6, Color(0.82, 0.76, 0.66, 0.86))

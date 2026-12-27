@@ -1,33 +1,39 @@
 extends CharacterBody2D
 class_name HodanPlayer
 
-@export var move_speed: float = 162.0
-@export var stride_cycle_pixels: float = 148.0
-@export var sprint_speed: float = 276.0
-@export var sprint_stride_pixels: float = 186.0
+@export var move_speed: float = 158.0
+@export var stride_cycle_pixels: float = 88.0
+@export var sprint_speed: float = 278.0
+@export var sprint_stride_pixels: float = 132.0
 @export var glide_speed: float = 235.0
+@export var max_momentum_speed: float = 540.0
 @export var slide_speed: float = 475.0
+@export var slide_jump_boost: float = 1.04
+@export var slide_jump_min_speed: float = 365.0
 @export var ground_accel: float = 680.0
 @export var turn_accel: float = 1320.0
 @export var ground_friction: float = 840.0
 @export var air_accel: float = 860.0
 @export var air_friction: float = 230.0
+@export var air_momentum_drag: float = 72.0
+@export var glide_momentum_drag: float = 26.0
 @export var jump_velocity: float = -505.0
 @export var short_hop_velocity: float = -325.0
 @export var gravity_rise: float = 980.0
 @export var gravity_fall: float = 1140.0
 @export var max_fall_speed: float = 470.0
 @export var max_glide_fall_speed: float = 88.0
+@export var min_glide_fall_speed: float = 38.0
 @export var glide_gravity: float = 340.0
 @export var air_dive_speed: float = 690.0
 @export var air_dive_forward_speed: float = 165.0
 
-@export var run_start_duration: float = 0.095
-@export var turn_duration: float = 0.135
-@export var idle_turn_duration: float = 0.095
+@export var run_start_duration: float = 0.11
+@export var turn_duration: float = 0.145
+@export var idle_turn_duration: float = 0.105
 @export var slide_duration: float = 0.55
 @export var slide_cooldown: float = 0.18
-@export var slide_to_sprint_duration: float = 0.19
+@export var slide_to_sprint_duration: float = 0.20
 @export var sprint_stop_duration: float = 0.16
 @export var jump_squat_duration: float = 0.072
 @export var drop_through_duration: float = 0.22
@@ -55,75 +61,137 @@ const TEX_LAND      := preload("res://assets/sprites/hodan_land_sheet.png")
 const TEX_SIT       := preload("res://assets/sprites/hodan_sit_sheet.png")
 const COMBAT_SCRIPT := preload("res://scripts/rope_sickle_combat.gd")
 
-const PATH_SPRINT         := "res://assets/sprites/hodan_sprint_sheet.png"
-const PATH_SPRINT_SPIN    := "res://assets/sprites/hodan_sprint_spin_sheet.png"
-const PATH_DASH_TO_SPRINT := "res://assets/sprites/hodan_dash_to_sprint_sheet.png"
-const PATH_IDLE_SPIN      := "res://assets/sprites/hodan_idle_spin_sheet.png"
-const PATH_WALK_SPIN      := "res://assets/sprites/hodan_walk_spin_sheet.png"
-const PATH_GLIDE_SPIN     := "res://assets/sprites/hodan_glide_spin_sheet.png"
-const PATH_FALL_SPIN      := "res://assets/sprites/hodan_fall_spin_sheet.png"
-const PATH_SLIDE_SPIN     := "res://assets/sprites/hodan_slide_spin_sheet.png"
-const PATH_BRANCH_UNTIE   := "res://assets/sprites/hodan_branch_untie_sheet.png"
-const PATH_PICKUP_BIND    := "res://assets/sprites/hodan_pickup_bind_sheet.png"
-const PATH_WALK_WRAP      := "res://assets/sprites/hodan_walk_wrap_sheet.png"
-const PATH_COMBAT_POSES   := "res://assets/sprites/hodan_combat_poses_sheet.png"
-const PATH_WHIP_1         := "res://assets/sprites/hodan_whip1_sheet.png"
-const PATH_WHIP_2         := "res://assets/sprites/hodan_whip2_sheet.png"
-const PATH_WHIP_3         := "res://assets/sprites/hodan_whip3_sheet.png"
-const PATH_AIR_WHIP       := "res://assets/sprites/hodan_air_whip_sheet.png"
-const PATH_CHARGE_WHIP    := "res://assets/sprites/hodan_charge_whip_sheet.png"
+const PATH_SPRINT           := "res://assets/sprites/hodan_sprint_sheet.png"
+const PATH_SPRINT_SPIN      := "res://assets/sprites/hodan_sprint_spin_sheet.png"
+const PATH_SPRINT_SPIN_L    := "res://assets/sprites/hodan_sprint_spin_left_sheet.png"
+const PATH_DASH_TO_SPRINT   := "res://assets/sprites/hodan_dash_to_sprint_sheet.png"
+const PATH_IDLE_SPIN        := "res://assets/sprites/hodan_idle_spin_sheet.png"
+const PATH_IDLE_SPIN_L      := "res://assets/sprites/hodan_idle_spin_left_sheet.png"
+const PATH_WALK_SPIN        := "res://assets/sprites/hodan_walk_spin_sheet.png"
+const PATH_WALK_SPIN_L      := "res://assets/sprites/hodan_walk_spin_left_sheet.png"
+const PATH_GLIDE_SPIN       := "res://assets/sprites/hodan_glide_spin_sheet.png"
+const PATH_GLIDE_SPIN_L     := "res://assets/sprites/hodan_glide_spin_left_sheet.png"
+const PATH_FALL_SPIN        := "res://assets/sprites/hodan_fall_spin_sheet.png"
+const PATH_FALL_SPIN_L      := "res://assets/sprites/hodan_fall_spin_left_sheet.png"
+const PATH_SLIDE_SPIN       := "res://assets/sprites/hodan_slide_spin_sheet.png"
+const PATH_SLIDE_SPIN_L     := "res://assets/sprites/hodan_slide_spin_left_sheet.png"
+const PATH_BRANCH_UNTIE     := "res://assets/sprites/hodan_branch_untie_sheet.png"
+const PATH_PICKUP_BIND      := "res://assets/sprites/hodan_pickup_bind_sheet.png"
+const PATH_WALK_WRAP        := "res://assets/sprites/hodan_walk_wrap_sheet.png"
+const PATH_COMBAT_POSES     := "res://assets/sprites/hodan_combat_poses_sheet.png"
+const PATH_WHIP_1           := "res://assets/sprites/hodan_whip1_sheet.png"
+const PATH_WHIP_1_L         := "res://assets/sprites/hodan_whip1_left_sheet.png"
+const PATH_WHIP_2           := "res://assets/sprites/hodan_whip2_sheet.png"
+const PATH_WHIP_2_L         := "res://assets/sprites/hodan_whip2_left_sheet.png"
+const PATH_WHIP_3           := "res://assets/sprites/hodan_whip3_sheet.png"
+const PATH_WHIP_3_L         := "res://assets/sprites/hodan_whip3_left_sheet.png"
+const PATH_AIR_WHIP         := "res://assets/sprites/hodan_air_whip_sheet.png"
+const PATH_AIR_WHIP_L       := "res://assets/sprites/hodan_air_whip_left_sheet.png"
+const PATH_CHARGE_WHIP      := "res://assets/sprites/hodan_charge_whip_sheet.png"
+const PATH_CHARGE_WHIP_L    := "res://assets/sprites/hodan_charge_whip_left_sheet.png"
 
-# Pixel-exact hand/wrist anchor coordinates measured directly on every 160x136 hand-drawn combat sheet!
+# Exact pixel-measured right-fist coordinates on every 128x128 compact 70px Isadora's Edge V4 sheet (both R and native L)!
 const ANIM_HAND_ANCHORS := {
 	"whip1": [
-		Vector2(30.0, -49.0), Vector2(28.0, -32.0), Vector2(46.0, -76.0), Vector2(48.0, -79.0),
-		Vector2(39.0, -81.0), Vector2(40.0, -71.0), Vector2(34.0, -34.0), Vector2(40.0, -44.0),
+		Vector2(-17.0, -35.0), Vector2(-17.0, -41.0), Vector2(23.0, -35.0), Vector2(31.0, -39.0),
+		Vector2(33.0, -39.0), Vector2(17.0, -37.0), Vector2(-3.0, -37.0), Vector2(-9.0, -35.0),
+	],
+	"whip1_left": [
+		Vector2(19.0, -35.0), Vector2(19.0, -41.0), Vector2(-23.0, -35.0), Vector2(-29.0, -39.0),
+		Vector2(-31.0, -39.0), Vector2(-17.0, -37.0), Vector2(5.0, -37.0), Vector2(11.0, -35.0),
 	],
 	"whip2": [
-		Vector2(32.0, -47.0), Vector2(38.0, -88.0), Vector2(48.0, -36.0), Vector2(49.0, -45.0),
-		Vector2(41.0, -33.0), Vector2(38.0, -48.0), Vector2(34.0, -36.0), Vector2(40.0, -51.0),
+		Vector2(-11.0, -19.0), Vector2(9.0, -17.0), Vector2(25.0, -39.0), Vector2(29.0, -51.0),
+		Vector2(27.0, -57.0), Vector2(15.0, -41.0), Vector2(-1.0, -37.0), Vector2(-9.0, -35.0),
+	],
+	"whip2_left": [
+		Vector2(11.0, -19.0), Vector2(-5.0, -17.0), Vector2(-21.0, -39.0), Vector2(-27.0, -51.0),
+		Vector2(-23.0, -57.0), Vector2(-15.0, -41.0), Vector2(3.0, -37.0), Vector2(11.0, -35.0),
 	],
 	"whip3": [
-		Vector2(-16.0, -46.0), Vector2(-20.0, -48.0), Vector2(30.0, -70.0), Vector2(48.0, -65.0),
-		Vector2(41.0, -69.0), Vector2(32.0, -80.0), Vector2(32.0, -52.0), Vector2(22.0, -44.0),
+		Vector2(-21.0, -39.0), Vector2(-19.0, -41.0), Vector2(27.0, -35.0), Vector2(37.0, -39.0),
+		Vector2(33.0, -39.0), Vector2(13.0, -37.0), Vector2(-5.0, -37.0), Vector2(-9.0, -35.0),
+	],
+	"whip3_left": [
+		Vector2(23.0, -39.0), Vector2(21.0, -41.0), Vector2(-27.0, -35.0), Vector2(-35.0, -39.0),
+		Vector2(-31.0, -39.0), Vector2(-9.0, -37.0), Vector2(7.0, -37.0), Vector2(11.0, -35.0),
 	],
 	"air_whip": [
-		Vector2(-14.0, -66.0), Vector2(-18.0, -68.0), Vector2(54.0, -77.0), Vector2(47.0, -73.0),
-		Vector2(46.0, -74.0), Vector2(46.0, -78.0), Vector2(38.0, -67.0), Vector2(24.0, -60.0),
+		Vector2(-17.0, -49.0), Vector2(-19.0, -51.0), Vector2(23.0, -47.0), Vector2(33.0, -47.0),
+		Vector2(31.0, -47.0), Vector2(11.0, -45.0), Vector2(-1.0, -39.0), Vector2(-7.0, -33.0),
+	],
+	"air_whip_left": [
+		Vector2(17.0, -49.0), Vector2(19.0, -51.0), Vector2(-23.0, -47.0), Vector2(-29.0, -47.0),
+		Vector2(-27.0, -47.0), Vector2(-11.0, -45.0), Vector2(3.0, -39.0), Vector2(9.0, -33.0),
 	],
 	"charge_whip": [
-		Vector2(26.0, -56.0), Vector2(26.0, -57.0), Vector2(26.0, -56.0), Vector2(26.0, -55.0),
-		Vector2(54.0, -63.0), Vector2(31.0, -70.0), Vector2(46.0, -38.0), Vector2(46.0, -78.0),
+		Vector2(-19.0, -41.0), Vector2(-19.0, -41.0), Vector2(27.0, -35.0), Vector2(27.0, -35.0),
+		Vector2(37.0, -39.0), Vector2(13.0, -37.0), Vector2(29.0, -51.0), Vector2(11.0, -43.0),
+	],
+	"charge_whip_left": [
+		Vector2(21.0, -41.0), Vector2(21.0, -41.0), Vector2(-27.0, -35.0), Vector2(-27.0, -35.0),
+		Vector2(-35.0, -39.0), Vector2(-9.0, -37.0), Vector2(-27.0, -51.0), Vector2(-7.0, -43.0),
 	],
 	"combat_poses": [
-		Vector2(-18.0, -56.0), Vector2(36.0, -68.0), Vector2(36.0, -70.0), Vector2(22.0, -64.0),
-		Vector2(-20.0, -62.0), Vector2(38.0, -67.0), Vector2(20.0, -34.0), Vector2(38.0, -40.0),
+		Vector2(-19.0, -41.0), Vector2(27.0, -35.0), Vector2(37.0, -39.0), Vector2(13.0, -37.0),
+		Vector2(-17.0, -49.0), Vector2(33.0, -47.0), Vector2(9.0, -31.0), Vector2(17.0, -23.0),
 	],
-	# Exact pixel-measured per-frame fist coordinates for every 8-frame wrist-cranking spin sheet!
 	"idle_spin": [
-		Vector2(15.0, -49.0), Vector2(11.0, -46.0), Vector2(7.0, -45.0), Vector2(5.0, -48.0),
-		Vector2(6.0, -54.0), Vector2(9.0, -57.0), Vector2(14.0, -57.0), Vector2(17.0, -52.0),
+		Vector2(9.0, -35.0), Vector2(7.0, -33.0), Vector2(5.0, -31.0), Vector2(3.0, -33.0),
+		Vector2(1.0, -35.0), Vector2(3.0, -37.0), Vector2(5.0, -39.0), Vector2(7.0, -37.0),
 	],
-	"glide_spin": [
-		Vector2(27.0, -50.0), Vector2(23.0, -47.0), Vector2(20.0, -46.0), Vector2(17.0, -50.0),
-		Vector2(18.0, -56.0), Vector2(21.0, -59.0), Vector2(26.0, -59.0), Vector2(29.0, -54.0),
-	],
-	"fall_spin": [
-		Vector2(18.0, -51.0), Vector2(14.0, -48.0), Vector2(11.0, -47.0), Vector2(8.0, -51.0),
-		Vector2(9.0, -56.0), Vector2(12.0, -59.0), Vector2(17.0, -59.0), Vector2(20.0, -55.0),
+	"idle_spin_left": [
+		Vector2(-21.0, -37.0), Vector2(-19.0, -35.0), Vector2(-17.0, -33.0), Vector2(-15.0, -35.0),
+		Vector2(-13.0, -37.0), Vector2(-15.0, -39.0), Vector2(-17.0, -41.0), Vector2(-19.0, -39.0),
 	],
 	"walk_spin": [
-		Vector2(19.0, -54.0), Vector2(16.0, -51.0), Vector2(15.0, -52.0), Vector2(10.0, -55.0),
-		Vector2(19.0, -58.0), Vector2(22.0, -60.0), Vector2(27.0, -61.0), Vector2(20.0, -59.0),
+		Vector2(11.0, -33.0), Vector2(11.0, -29.0), Vector2(11.0, -29.0), Vector2(11.0, -33.0),
+		Vector2(11.0, -37.0), Vector2(11.0, -35.0), Vector2(11.0, -33.0), Vector2(11.0, -29.0),
+		Vector2(11.0, -29.0), Vector2(11.0, -33.0), Vector2(11.0, -37.0), Vector2(11.0, -35.0),
+	],
+	"walk_spin_left": [
+		Vector2(-21.0, -33.0), Vector2(-23.0, -29.0), Vector2(-19.0, -29.0), Vector2(-23.0, -33.0),
+		Vector2(-21.0, -37.0), Vector2(-21.0, -35.0), Vector2(-21.0, -33.0), Vector2(-23.0, -29.0),
+		Vector2(-19.0, -29.0), Vector2(-23.0, -33.0), Vector2(-21.0, -37.0), Vector2(-21.0, -35.0),
 	],
 	"sprint_spin": [
-		Vector2(44.0, -50.0), Vector2(34.0, -40.0), Vector2(26.0, -45.0), Vector2(36.0, -54.0),
-		Vector2(23.0, -47.0), Vector2(32.0, -51.0), Vector2(32.0, -57.0), Vector2(36.0, -49.0),
+		Vector2(13.0, -29.0), Vector2(13.0, -25.0), Vector2(13.0, -25.0), Vector2(13.0, -29.0),
+		Vector2(13.0, -33.0), Vector2(13.0, -33.0), Vector2(13.0, -29.0), Vector2(13.0, -25.0),
+		Vector2(13.0, -25.0), Vector2(13.0, -29.0), Vector2(13.0, -33.0), Vector2(13.0, -33.0),
+	],
+	"sprint_spin_left": [
+		Vector2(-23.0, -29.0), Vector2(-23.0, -25.0), Vector2(-23.0, -25.0), Vector2(-23.0, -29.0),
+		Vector2(-23.0, -33.0), Vector2(-23.0, -33.0), Vector2(-23.0, -29.0), Vector2(-23.0, -25.0),
+		Vector2(-23.0, -25.0), Vector2(-23.0, -29.0), Vector2(-23.0, -33.0), Vector2(-23.0, -33.0),
+	],
+	"glide_spin": [
+		Vector2(15.0, -43.0), Vector2(15.0, -39.0), Vector2(11.0, -39.0), Vector2(7.0, -39.0),
+		Vector2(7.0, -43.0), Vector2(7.0, -47.0), Vector2(11.0, -47.0), Vector2(15.0, -47.0),
+	],
+	"glide_spin_left": [
+		Vector2(-23.0, -43.0), Vector2(-23.0, -39.0), Vector2(-19.0, -39.0), Vector2(-15.0, -39.0),
+		Vector2(-15.0, -43.0), Vector2(-15.0, -47.0), Vector2(-19.0, -47.0), Vector2(-23.0, -47.0),
+	],
+	"fall_spin": [
+		Vector2(11.0, -33.0), Vector2(9.0, -31.0), Vector2(7.0, -29.0), Vector2(5.0, -31.0),
+		Vector2(3.0, -33.0), Vector2(5.0, -35.0), Vector2(7.0, -37.0), Vector2(9.0, -35.0),
+	],
+	"fall_spin_left": [
+		Vector2(-23.0, -35.0), Vector2(-21.0, -33.0), Vector2(-19.0, -31.0), Vector2(-17.0, -33.0),
+		Vector2(-15.0, -35.0), Vector2(-17.0, -37.0), Vector2(-19.0, -39.0), Vector2(-21.0, -37.0),
 	],
 	"slide_spin": [
-		Vector2(20.0, -33.0), Vector2(22.0, -37.0), Vector2(20.0, -40.0),
+		Vector2(11.0, -17.0), Vector2(11.0, -13.0), Vector2(11.0, -13.0), Vector2(11.0, -15.0),
+	],
+	"slide_spin_left": [
+		Vector2(-21.0, -17.0), Vector2(-21.0, -13.0), Vector2(-19.0, -13.0), Vector2(-19.0, -15.0),
 	],
 }
+
+const NATIVE_LEFT_ANIMS := [
+	"idle_spin", "walk_spin", "sprint_spin", "glide_spin", "fall_spin", "slide_spin",
+	"whip1", "whip2", "whip3", "air_whip", "charge_whip",
+]
 
 @onready var sprite: Sprite2D = $Sprite2D
 @onready var col_shape: CollisionShape2D = $CollisionShape2D
@@ -169,6 +237,8 @@ var _sprint_stop_timer: float = 0.0
 var _sprint_dust_timer: float = 0.0
 var _sprint_ghost_timer: float = 0.0
 var _air_sprint_momentum: bool = false
+var _carried_air_speed: float = 0.0
+var _air_momentum_ghost_timer: float = 0.0
 var _glide_streak_timer: float = 0.0
 var _dive_streak_timer: float = 0.0
 var _squat_timer: float = 0.0
@@ -196,21 +266,32 @@ var _wind_dir_x: float = 1.0
 
 var _tex_sprint: Texture2D
 var _tex_sprint_spin: Texture2D
+var _tex_sprint_spin_l: Texture2D
 var _tex_dash_to_sprint: Texture2D
 var _tex_idle_spin: Texture2D
+var _tex_idle_spin_l: Texture2D
 var _tex_walk_spin: Texture2D
+var _tex_walk_spin_l: Texture2D
 var _tex_glide_spin: Texture2D
+var _tex_glide_spin_l: Texture2D
 var _tex_fall_spin: Texture2D
+var _tex_fall_spin_l: Texture2D
 var _tex_slide_spin: Texture2D
+var _tex_slide_spin_l: Texture2D
 var _tex_branch_untie: Texture2D
 var _tex_pickup_bind: Texture2D
 var _tex_walk_wrap: Texture2D
 var _tex_combat_poses: Texture2D
 var _tex_whip_1: Texture2D
+var _tex_whip_1_l: Texture2D
 var _tex_whip_2: Texture2D
+var _tex_whip_2_l: Texture2D
 var _tex_whip_3: Texture2D
+var _tex_whip_3_l: Texture2D
 var _tex_air_whip: Texture2D
+var _tex_air_whip_l: Texture2D
 var _tex_charge_whip: Texture2D
+var _tex_charge_whip_l: Texture2D
 
 
 static func _load_tex_safe(res_path: String) -> Texture2D:
@@ -230,21 +311,32 @@ func _ready() -> void:
 
 	_tex_sprint         = _load_tex_safe(PATH_SPRINT)
 	_tex_sprint_spin    = _load_tex_safe(PATH_SPRINT_SPIN)
+	_tex_sprint_spin_l  = _load_tex_safe(PATH_SPRINT_SPIN_L)
 	_tex_dash_to_sprint = _load_tex_safe(PATH_DASH_TO_SPRINT)
 	_tex_idle_spin      = _load_tex_safe(PATH_IDLE_SPIN)
+	_tex_idle_spin_l    = _load_tex_safe(PATH_IDLE_SPIN_L)
 	_tex_walk_spin      = _load_tex_safe(PATH_WALK_SPIN)
+	_tex_walk_spin_l    = _load_tex_safe(PATH_WALK_SPIN_L)
 	_tex_glide_spin     = _load_tex_safe(PATH_GLIDE_SPIN)
+	_tex_glide_spin_l   = _load_tex_safe(PATH_GLIDE_SPIN_L)
 	_tex_fall_spin      = _load_tex_safe(PATH_FALL_SPIN)
+	_tex_fall_spin_l    = _load_tex_safe(PATH_FALL_SPIN_L)
 	_tex_slide_spin     = _load_tex_safe(PATH_SLIDE_SPIN)
+	_tex_slide_spin_l   = _load_tex_safe(PATH_SLIDE_SPIN_L)
 	_tex_branch_untie   = _load_tex_safe(PATH_BRANCH_UNTIE)
 	_tex_pickup_bind    = _load_tex_safe(PATH_PICKUP_BIND)
 	_tex_walk_wrap      = _load_tex_safe(PATH_WALK_WRAP)
 	_tex_combat_poses   = _load_tex_safe(PATH_COMBAT_POSES)
 	_tex_whip_1         = _load_tex_safe(PATH_WHIP_1)
+	_tex_whip_1_l       = _load_tex_safe(PATH_WHIP_1_L)
 	_tex_whip_2         = _load_tex_safe(PATH_WHIP_2)
+	_tex_whip_2_l       = _load_tex_safe(PATH_WHIP_2_L)
 	_tex_whip_3         = _load_tex_safe(PATH_WHIP_3)
+	_tex_whip_3_l       = _load_tex_safe(PATH_WHIP_3_L)
 	_tex_air_whip       = _load_tex_safe(PATH_AIR_WHIP)
+	_tex_air_whip_l     = _load_tex_safe(PATH_AIR_WHIP_L)
 	_tex_charge_whip    = _load_tex_safe(PATH_CHARGE_WHIP)
+	_tex_charge_whip_l  = _load_tex_safe(PATH_CHARGE_WHIP_L)
 
 	_combat = COMBAT_SCRIPT.new()
 	_combat.name = "RopeSickleCombat"
@@ -284,54 +376,62 @@ func is_sprinting() -> bool:
 	return _state in [State.SPRINT, State.SLIDE_TO_SPRINT]
 
 
-func get_locomotion_hand_local(facing_dir: int = 0) -> Vector2:
-	var f: float = float(facing_dir if facing_dir != 0 else _facing)
-	# Exact 1:1 per-frame pixel-measured fist coordinate for every spin sheet!
+func _apply_sprite_transform_to_anchor(pt: Vector2) -> Vector2:
+	if not sprite:
+		return pt
+	var rel: Vector2 = pt - Vector2(0.0, -59.0)
+	return sprite.position + Vector2(rel.x * sprite.scale.x, rel.y * sprite.scale.y)
+
+
+func get_locomotion_hand_local(_facing_dir: int = 0) -> Vector2:
+	# ALWAYS match the exact Sprite2D currently rendered on screen -> 0.0px rope-to-fist gap!
+	var f: float = -1.0 if sprite.flip_h else 1.0
 	if ANIM_HAND_ANCHORS.has(_current_anim):
 		var arr: Array = ANIM_HAND_ANCHORS[_current_anim]
 		var idx: int = clampi(sprite.frame, 0, arr.size() - 1)
 		var pt: Vector2 = arr[idx]
-		return Vector2(pt.x * f, pt.y)
+		if _current_anim.ends_with("_left"):
+			return _apply_sprite_transform_to_anchor(pt)
+		return _apply_sprite_transform_to_anchor(Vector2(pt.x * f, pt.y))
 	match _current_anim:
 		"dash_to_sprint":
 			if sprite.frame == 0:
-				return Vector2(26.0 * f, -31.0)
+				return _apply_sprite_transform_to_anchor(Vector2(11.0 * f, -21.0))
 			elif sprite.frame == 1:
-				return Vector2(0.0, -50.0)
-			return Vector2(22.0 * f, -49.0)
+				return _apply_sprite_transform_to_anchor(Vector2(12.0 * f, -25.0))
+			return _apply_sprite_transform_to_anchor(Vector2(13.0 * f, -27.0))
 		"slide":
-			var sy: float = -33.0 if sprite.frame < 2 else -40.0
-			return Vector2(20.0 * f, sy)
+			var sy: float = -17.0 if sprite.frame < 3 else -21.0
+			return _apply_sprite_transform_to_anchor(Vector2(11.0 * f, sy))
 		"sprint":
-			return Vector2(24.0 * f, -49.0)
+			return _apply_sprite_transform_to_anchor(Vector2(13.0 * f, -29.0))
 		"glide":
-			return Vector2(24.0 * f, -52.0)
+			return _apply_sprite_transform_to_anchor(Vector2(11.0 * f, -41.0))
 		"rise", "fall", "drop":
-			return Vector2(14.0 * f, -52.0)
+			return _apply_sprite_transform_to_anchor(Vector2(9.0 * f, -35.0))
 		"turn":
-			return Vector2(12.0 * f, -44.0)
+			return _apply_sprite_transform_to_anchor(Vector2(7.0 * f, -33.0))
 		_:
-			return Vector2(12.0 * f, -50.0)
+			return _apply_sprite_transform_to_anchor(Vector2(9.0 * f, -35.0))
+
+
+func sync_combat_visual_pose() -> void:
+	if not _combat or not bool(_combat.call(&"is_busy")) or _state == State.SLIDE:
+		return
+	var desired: String = str(_combat.call(&"get_desired_anim_name"))
+	if desired == "":
+		return
+	var cf: int = int(_combat.get("_facing"))
+	if cf != 0 and (bool(_combat.call(&"locks_facing")) or absf(velocity.x) <= 24.0):
+		_facing = cf
+	_set_anim(desired)
+	sprite.frame = clampi(int(_combat.call(&"get_desired_anim_frame")), 0, maxi(0, sprite.hframes - 1))
+	sprite.flip_h = false if _current_anim.ends_with("_left") else (_facing < 0)
 
 
 func get_combat_hand_local() -> Vector2:
-	var anim_key: String = _current_anim
-	var f_idx: int = sprite.frame
-	var f_sign: int = _facing
-	if _combat and bool(_combat.call(&"is_busy")):
-		var desired: String = str(_combat.call(&"get_desired_anim_name"))
-		if desired != "":
-			anim_key = desired
-			f_idx = int(_combat.call(&"get_desired_anim_frame"))
-			var cf: int = int(_combat.get("_facing"))
-			if cf != 0:
-				f_sign = cf
-	if ANIM_HAND_ANCHORS.has(anim_key):
-		var arr: Array = ANIM_HAND_ANCHORS[anim_key]
-		var idx: int = clampi(f_idx, 0, arr.size() - 1)
-		var pt: Vector2 = arr[idx]
-		return Vector2(pt.x * float(f_sign), pt.y)
-	return get_locomotion_hand_local(f_sign)
+	# Strictly read directly from the exact rendered Sprite2D (_current_anim, sprite.frame, sprite.flip_h)!
+	return get_locomotion_hand_local(_facing)
 
 
 func pulse_sprite_squash(target_scale: Vector2) -> void:
@@ -342,10 +442,10 @@ func pulse_sprite_squash(target_scale: Vector2) -> void:
 	sprite.rotation = 0.0
 	var next_sc: Vector2 = sprite.scale.lerp(target_scale, 0.65)
 	sprite.scale = next_sc
-	sprite.position = Vector2(0.0, -64.0 * next_sc.y)
+	sprite.position = Vector2(0.0, -59.0 * next_sc.y)
 	_squash_tween = create_tween()
 	_squash_tween.tween_property(sprite, "scale", Vector2.ONE, 0.11).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-	_squash_tween.parallel().tween_property(sprite, "position", Vector2(0.0, -64.0), 0.11).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	_squash_tween.parallel().tween_property(sprite, "position", Vector2(0.0, -59.0), 0.11).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 
 
 func cutscene_set_pose(anim_name: String, facing: int = 1, frame_override: int = -1) -> void:
@@ -430,6 +530,10 @@ func _physics_process(delta: float) -> void:
 		if jump_pressed:
 			var vault_vel: Vector2 = _combat.call(&"trigger_vault_kick", self, dir)
 			velocity = vault_vel
+			_carried_air_speed = clampf(maxf(absf(vault_vel.x) * 1.15, glide_speed * 1.25), glide_speed, max_momentum_speed)
+			if absf(vault_vel.x) > 10.0:
+				velocity.x = signf(vault_vel.x) * _carried_air_speed
+			_air_sprint_momentum = true
 			_state = State.JUMP_RISE
 			_coyote_timer = 0.0
 			_air_time = 0.0
@@ -499,7 +603,7 @@ func _physics_process(delta: float) -> void:
 		else:
 			_set_anim("sit")
 			_tick_anim(delta)
-			_post_tick_combat(delta, down_held, mouse_world, throw_attack_held)
+			_post_tick_combat(delta, down_held, mouse_world, throw_attack_held, absf(dir) > 0.05)
 			_update_camera_lookahead(delta)
 			return
 
@@ -525,14 +629,16 @@ func _physics_process(delta: float) -> void:
 			velocity.y = 0.0
 		move_and_slide()
 
-		# Drive 3-frame hand-drawn slide (or slide_spin when spinning RMB!)
+		# Drive 4-frame hand-drawn Isadora slide (or slide_spin when spinning RMB!)
 		_set_anim("slide_spin" if spin_arm else "slide", true)
-		if slide_progress < 0.34:
+		if slide_progress < 0.18:
 			sprite.frame = 0
-		elif slide_progress < 0.76:
+		elif slide_progress < 0.56:
 			sprite.frame = 1
-		else:
+		elif slide_progress < 0.84:
 			sprite.frame = 2
+		else:
+			sprite.frame = mini(3, sprite.hframes - 1)
 
 		# Ground ash trail + subtle Katana ZERO speed ghost during peak slide!
 		if is_on_floor() and slide_progress < 0.80 and _slide_dust_timer <= 0.0:
@@ -542,21 +648,41 @@ func _physics_process(delta: float) -> void:
 			_sprint_ghost_timer = 0.065
 			_spawn_sprint_afterimage(0.28)
 
-		# Responsive jump-cancel out of slide!
+		# Responsive SLIDE-JUMP / WAVEDASH: skips braking squat & launches INSTANTLY with sonic shockwave impact!
 		if _jump_buffer_timer > 0.0 and is_on_floor():
 			_set_slide_hitbox(false)
+			var launch_speed: float = clampf(maxf(absf(velocity.x) * slide_jump_boost, slide_jump_min_speed), sprint_speed, max_momentum_speed)
+			velocity.x = float(_facing) * launch_speed
+			velocity.y = jump_velocity * 0.97
+			_carried_air_speed = launch_speed
 			_air_sprint_momentum = true
-			_begin_jump_squat()
-			_post_tick_combat(delta, down_held, mouse_world, throw_attack_held)
+			_air_momentum_ghost_timer = 0.05
+			_state = State.JUMP_RISE
+			_coyote_timer = 0.0
+			_jump_buffer_timer = 0.0
+			_air_time = 0.0
+			_was_on_floor = true
+			_set_anim("fall_spin" if spin_arm else "rise")
+			pulse_sprite_squash(Vector2(0.84, 1.18))
+			_spawn_dust("jump")
+			_spawn_sprint_afterimage(0.36)
+			if has_node("/root/GameFeel"):
+				var gf := get_node("/root/GameFeel")
+				gf.spawn_dash_jump_burst(get_parent(), global_position, _facing, velocity)
+				gf.hitstop(0.026, 0.08)
+				gf.shake_camera(2.2, 0.09)
+			move_and_slide()
+			_post_tick_combat(delta, down_held, mouse_world, throw_attack_held, absf(dir) > 0.05)
 			_update_camera_lookahead(delta)
 			return
 
-		# Exit slide cleanly: AUTO-SPRINT if moving (A/D) OR holding S — NO need to keep holding S!
+		# Exit slide cleanly: AUTO-SPRINT if moving (A/D) OR holding S — or carry full slide speed off ledges!
 		if _slide_timer <= 0.0 or not is_on_floor():
 			_set_slide_hitbox(false)
 			_slide_cooldown_timer = slide_cooldown
 			if not is_on_floor():
-				_air_sprint_momentum = wants_sprint
+				_carried_air_speed = absf(velocity.x)
+				_air_sprint_momentum = true
 				_state = State.JUMP_FALL
 			elif wants_sprint:
 				if absf(dir) > 0.1:
@@ -565,7 +691,7 @@ func _physics_process(delta: float) -> void:
 				_begin_slide_to_sprint()
 			else:
 				_state = State.IDLE
-		_post_tick_combat(delta, down_held, mouse_world, throw_attack_held)
+		_post_tick_combat(delta, down_held, mouse_world, throw_attack_held, absf(dir) > 0.05)
 		_update_camera_lookahead(delta)
 		return
 
@@ -596,6 +722,9 @@ func _physics_process(delta: float) -> void:
 		if bridge_combat_anim != "":
 			_set_anim(bridge_combat_anim)
 			sprite.frame = clampi(int(_combat.call(&"get_desired_anim_frame")), 0, maxi(0, sprite.hframes - 1))
+		elif spin_arm:
+			_set_anim("sprint_spin", true)
+			sprite.frame = mini(sprite.hframes - 1, int(bridge_prog * float(sprite.hframes)))
 		else:
 			_set_anim("dash_to_sprint")
 			sprite.frame = mini(sprite.hframes - 1, int(bridge_prog * float(sprite.hframes)))
@@ -603,7 +732,7 @@ func _physics_process(delta: float) -> void:
 		if _jump_buffer_timer > 0.0 and is_on_floor():
 			_air_sprint_momentum = true
 			_begin_jump_squat()
-			_post_tick_combat(delta, down_held, mouse_world, throw_attack_held)
+			_post_tick_combat(delta, down_held, mouse_world, throw_attack_held, absf(dir) > 0.05)
 			_update_camera_lookahead(delta)
 			return
 
@@ -611,10 +740,13 @@ func _physics_process(delta: float) -> void:
 			_air_sprint_momentum = true
 			_state = State.JUMP_FALL
 		elif absf(dir) <= 0.05 and not down_held:
-			_begin_sprint_stop()
+			if spin_arm:
+				_state = State.IDLE
+			else:
+				_begin_sprint_stop()
 		elif _slide_to_sprint_timer <= 0.0:
 			_begin_sprint()
-		_post_tick_combat(delta, down_held, mouse_world, throw_attack_held)
+		_post_tick_combat(delta, down_held, mouse_world, throw_attack_held, absf(dir) > 0.05)
 		_update_camera_lookahead(delta)
 		return
 
@@ -646,7 +778,7 @@ func _physics_process(delta: float) -> void:
 			if has_node("/root/GameFeel"):
 				get_node("/root/GameFeel").shake_camera(2.6, 0.12)
 			_begin_slide(1.14)
-		_post_tick_combat(delta, down_held, mouse_world, throw_attack_held)
+		_post_tick_combat(delta, down_held, mouse_world, throw_attack_held, absf(dir) > 0.05)
 		_update_camera_lookahead(delta)
 		return
 
@@ -656,7 +788,7 @@ func _physics_process(delta: float) -> void:
 			_facing = 1 if dir > 0.0 else -1
 			sprite.flip_h = _facing < 0
 		_begin_air_dive()
-		_post_tick_combat(delta, down_held, mouse_world, throw_attack_held)
+		_post_tick_combat(delta, down_held, mouse_world, throw_attack_held, absf(dir) > 0.05)
 		_update_camera_lookahead(delta)
 		return
 
@@ -666,7 +798,7 @@ func _physics_process(delta: float) -> void:
 	if down_pressed and is_on_floor() and _state in [State.IDLE, State.RUN_START, State.RUN, State.RUN_STOP, State.TURN, State.LAND, State.SPRINT, State.SPRINT_STOP]:
 		if global_position.y < campfire_y - 24.0 and absf(velocity.x) < 40.0 and absf(dir) < 0.2:
 			_begin_drop_through()
-			_post_tick_combat(delta, down_held, mouse_world, throw_attack_held)
+			_post_tick_combat(delta, down_held, mouse_world, throw_attack_held, absf(dir) > 0.05)
 			_update_camera_lookahead(delta)
 			return
 		elif _slide_cooldown_timer <= 0.0:
@@ -674,7 +806,7 @@ func _physics_process(delta: float) -> void:
 				_facing = 1 if dir > 0.0 else -1
 				sprite.flip_h = _facing < 0
 			_begin_slide()
-			_post_tick_combat(delta, down_held, mouse_world, throw_attack_held)
+			_post_tick_combat(delta, down_held, mouse_world, throw_attack_held, absf(dir) > 0.05)
 			_update_camera_lookahead(delta)
 			return
 
@@ -689,6 +821,7 @@ func _physics_process(delta: float) -> void:
 		_air_stall_used = false
 		if _state not in [State.SLIDE, State.SLIDE_TO_SPRINT, State.SPRINT, State.JUMP_SQUAT]:
 			_air_sprint_momentum = false
+			_carried_air_speed = 0.0
 	else:
 		_coyote_timer = maxf(0.0, _coyote_timer - delta)
 
@@ -701,13 +834,17 @@ func _physics_process(delta: float) -> void:
 		if not jump_held:
 			_squat_short_hop = true
 
-		var squat_speed: float = sprint_speed * 0.92 if _air_sprint_momentum else move_speed * 0.78
+		var squat_speed: float = maxf(sprint_speed * 0.96, _carried_air_speed) if _air_sprint_momentum else move_speed * 0.82
 		if absf(dir) > 0.05:
 			_facing = 1 if dir > 0.0 else -1
 			sprite.flip_h = _facing < 0
-			velocity.x = move_toward(velocity.x, dir * squat_speed, ground_accel * delta)
+			# Preserve excess momentum during sprint-jump squat!
+			if signf(dir) == signf(velocity.x) and absf(velocity.x) > squat_speed:
+				velocity.x = move_toward(velocity.x, dir * squat_speed, ground_friction * 0.25 * delta)
+			else:
+				velocity.x = move_toward(velocity.x, dir * squat_speed, ground_accel * delta)
 		elif _air_sprint_momentum:
-			velocity.x = move_toward(velocity.x, float(_facing) * squat_speed, ground_accel * 0.7 * delta)
+			velocity.x = move_toward(velocity.x, float(_facing) * squat_speed, ground_accel * 0.5 * delta)
 		else:
 			velocity.x = move_toward(velocity.x, 0.0, ground_friction * 0.8 * delta)
 
@@ -717,8 +854,16 @@ func _physics_process(delta: float) -> void:
 			velocity.y = 0.0
 		move_and_slide()
 
-		_set_anim("squat")
-		_tick_anim(delta)
+		if spin_arm:
+			if absf(velocity.x) > 18.0:
+				_set_anim("walk_spin", true)
+			else:
+				_set_anim("idle_spin", true)
+				if _combat.has_method(&"get_spin_phase_frame"):
+					sprite.frame = int(_combat.call(&"get_spin_phase_frame", 8)) % maxi(1, sprite.hframes)
+		else:
+			_set_anim("squat")
+			_tick_anim(delta)
 
 		if _squat_timer <= 0.0:
 			velocity.y = short_hop_velocity if _squat_short_hop else jump_velocity
@@ -730,21 +875,24 @@ func _physics_process(delta: float) -> void:
 			_set_anim("rise")
 			_spawn_dust("jump")
 			move_and_slide()
-		_post_tick_combat(delta, down_held, mouse_world, throw_attack_held)
+		_post_tick_combat(delta, down_held, mouse_world, throw_attack_held, absf(dir) > 0.05)
 		_update_camera_lookahead(delta)
 		return
 
-	# Trigger jump anticipation (preserves sprint momentum when jumping out of Sprint!)
+	# Trigger jump anticipation (preserves full Sprint / Slide-to-Sprint momentum into the air!)
 	if _jump_buffer_timer > 0.0 and _coyote_timer > 0.0 and _state != State.DROP_THROUGH:
-		if _state == State.SPRINT:
+		if _state == State.SPRINT or _state == State.SLIDE_TO_SPRINT:
 			_air_sprint_momentum = true
+			_carried_air_speed = maxf(absf(velocity.x), sprint_speed)
+		else:
+			_carried_air_speed = absf(velocity.x)
 		_begin_jump_squat()
-		_post_tick_combat(delta, down_held, mouse_world, throw_attack_held)
+		_post_tick_combat(delta, down_held, mouse_world, throw_attack_held, absf(dir) > 0.05)
 		_update_camera_lookahead(delta)
 		return
 
 	# ---------------------------------------------------------
-	# 5. AIRBORNE GLIDE CHECK & GRAVITY
+	# 5. AIRBORNE GLIDE CHECK (MOMENTUM-SCALED AERODYNAMIC LIFT!) & GRAVITY
 	# ---------------------------------------------------------
 	var is_gliding := false
 	var combat_air_grav: float = 1.0
@@ -754,7 +902,10 @@ func _physics_process(delta: float) -> void:
 		_air_time += delta
 		if _state != State.DROP_THROUGH and jump_held and velocity.y > 10.0:
 			is_gliding = true
-			velocity.y = move_toward(velocity.y, max_glide_fall_speed, glide_gravity * 2.4 * delta)
+			# Higher horizontal momentum generates extra wing lift -> lower sink rate & longer soaring glides!
+			var glide_mom_ratio: float = clampf((absf(velocity.x) - glide_speed) / maxf(1.0, max_momentum_speed - glide_speed), 0.0, 1.0)
+			var dyn_glide_fall: float = lerpf(max_glide_fall_speed, min_glide_fall_speed, glide_mom_ratio)
+			velocity.y = move_toward(velocity.y, dyn_glide_fall, glide_gravity * 2.5 * delta)
 		else:
 			var is_descending_or_apex := velocity.y > -40.0
 			var g := gravity_rise if velocity.y < 0.0 else gravity_fall
@@ -783,19 +934,27 @@ func _physics_process(delta: float) -> void:
 	if _state == State.SPRINT and is_on_floor():
 		# AUTO-SPRINT: stays in sprint automatically as long as player holds A/D (or S) — NO need to hold S!
 		if absf(dir) <= 0.05 and not down_held:
-			_begin_sprint_stop()
+			if spin_arm:
+				_state = State.IDLE
+			else:
+				_begin_sprint_stop()
 		else:
 			var sprint_dir: float = dir if absf(dir) > 0.05 else float(_facing)
 			var new_facing: int = 1 if sprint_dir > 0.0 else -1
 			var is_reversing: bool = (new_facing != _facing)
 			if not combat_locked and is_reversing:
-				_state = State.TURN
-				_turn_target_facing = new_facing
-				_turn_return_to_sprint = true
-				_turn_total_duration = turn_duration
-				_turn_timer = _turn_total_duration
-				_set_anim("turn")
-				_spawn_dust("turn")
+				if spin_arm:
+					_facing = new_facing
+					sprite.flip_h = false if _current_anim.ends_with("_left") else (_facing < 0)
+					velocity.x = move_toward(velocity.x, float(_facing) * sprint_speed * combat_speed_mult, turn_accel * 1.6 * delta)
+				else:
+					_state = State.TURN
+					_turn_target_facing = new_facing
+					_turn_return_to_sprint = true
+					_turn_total_duration = turn_duration
+					_turn_timer = _turn_total_duration
+					_set_anim("turn")
+					_spawn_dust("turn")
 			else:
 				var target_svx: float = float(_facing) * sprint_speed * combat_speed_mult
 				velocity.x = move_toward(velocity.x, target_svx, ground_accel * 1.65 * delta)
@@ -818,7 +977,7 @@ func _physics_process(delta: float) -> void:
 		var is_reversing_facing := (new_facing != _facing)
 		var is_turning := (absf(velocity.x) > 15.0) and (signf(dir) != signf(velocity.x))
 
-		if not combat_locked and is_on_floor() and is_reversing_facing and _state in [State.IDLE, State.RUN_START, State.RUN, State.RUN_STOP, State.LAND]:
+		if not combat_locked and not spin_arm and is_on_floor() and is_reversing_facing and _state in [State.IDLE, State.RUN_START, State.RUN, State.RUN_STOP, State.LAND]:
 			_state = State.TURN
 			_turn_target_facing = new_facing
 			_turn_return_to_sprint = false
@@ -828,16 +987,27 @@ func _physics_process(delta: float) -> void:
 			_set_anim("turn")
 			if fast_turn:
 				_spawn_dust("turn")
-		elif not combat_locked and _state == State.TURN and new_facing != _turn_target_facing:
+		elif not combat_locked and not spin_arm and _state == State.TURN and new_facing != _turn_target_facing:
 			_turn_target_facing = new_facing
 			_turn_timer = _turn_total_duration
 
 		var accel: float
 		if is_on_floor():
 			accel = turn_accel if is_turning else ground_accel
+			velocity.x = move_toward(velocity.x, target_vx, accel * delta)
 		else:
-			accel = air_accel * (1.25 if is_turning else 1.0)
-		velocity.x = move_toward(velocity.x, target_vx, accel * delta)
+			# TRUE AIR MOMENTUM PRESERVATION: holding the SAME direction above top_speed NEVER brakes you!
+			# Only gentle aerodynamic drag bleeds speed (ultra-low while gliding so slide-jumps soar epic distances!)
+			var same_dir_fast: bool = (not is_turning) and (signf(dir) == signf(velocity.x)) and (absf(velocity.x) > top_speed)
+			if same_dir_fast:
+				var mom_drag: float = glide_momentum_drag if is_gliding else air_momentum_drag
+				velocity.x = move_toward(velocity.x, target_vx, mom_drag * delta)
+				_carried_air_speed = absf(velocity.x)
+			else:
+				accel = air_accel * (1.25 if is_turning else 1.0)
+				velocity.x = move_toward(velocity.x, target_vx, accel * delta)
+				if is_turning:
+					_carried_air_speed = maxf(0.0, absf(velocity.x))
 
 		if not combat_locked:
 			if _state == State.TURN:
@@ -848,8 +1018,13 @@ func _physics_process(delta: float) -> void:
 				_facing = new_facing
 				sprite.flip_h = _facing < 0
 	else:
-		var decel := ground_friction if is_on_floor() else air_friction
-		velocity.x = move_toward(velocity.x, 0.0, decel * delta)
+		if is_on_floor():
+			velocity.x = move_toward(velocity.x, 0.0, ground_friction * delta)
+		else:
+			# Neutral coast mid-air preserves high momentum smoothly (especially while gliding!)
+			var coast_drag: float = (glide_momentum_drag * 1.65) if is_gliding else (air_momentum_drag * 1.45 if absf(velocity.x) > move_speed else air_friction)
+			velocity.x = move_toward(velocity.x, 0.0, coast_drag * delta)
+			_carried_air_speed = absf(velocity.x)
 
 	_was_on_floor = is_on_floor()
 	var before_move_x := global_position.x
@@ -862,11 +1037,19 @@ func _physics_process(delta: float) -> void:
 		_spawn_dust("land")
 		if (absf(dir) > 0.05 or down_held) and (_air_sprint_momentum or absf(velocity.x) > move_speed * 1.15):
 			_begin_sprint()
+		elif spin_arm:
+			_state = State.RUN if absf(velocity.x) > 16.0 else State.IDLE
 		else:
 			_land_timer = land_duration
 			_state = State.LAND
 	elif is_on_floor():
 		_air_time = 0.0
+
+	# ZERO SPIN GLITCHING: If RMB spin is active, immediately exit any non-spin bridge state (TURN/LAND/RUN_START/RUN_STOP/SPRINT_STOP)!
+	if spin_arm and is_on_floor() and _state in [State.TURN, State.LAND, State.RUN_START, State.RUN_STOP, State.SPRINT_STOP]:
+		if _state == State.TURN:
+			_facing = _turn_target_facing
+		_state = State.RUN if (absf(velocity.x) > 14.0 and absf(dir) > 0.05) else State.IDLE
 
 	# ---------------------------------------------------------
 	# 7. STATE & ANIMATION SELECTION + PHASE-LOCKED WRIST CRANK!
@@ -902,9 +1085,20 @@ func _physics_process(delta: float) -> void:
 				_tick_anim(delta)
 			_set_wing_wind_active(true)
 			_tick_glide_wind_streaks(delta)
+			# High-momentum angelic glide speed-tech afterimages (> 310 px/s)!
+			if absf(velocity.x) > 310.0:
+				_air_momentum_ghost_timer -= delta
+				if _air_momentum_ghost_timer <= 0.0:
+					_air_momentum_ghost_timer = lerpf(0.11, 0.055, clampf((absf(velocity.x) - 310.0) / 220.0, 0.0, 1.0))
+					_spawn_sprint_afterimage(0.22)
 		elif velocity.y < -45.0:
 			_set_wing_wind_active(false)
 			_state = State.JUMP_RISE
+			if absf(velocity.x) > 330.0:
+				_air_momentum_ghost_timer -= delta
+				if _air_momentum_ghost_timer <= 0.0:
+					_air_momentum_ghost_timer = 0.075
+					_spawn_sprint_afterimage(0.24)
 			if spin_arm:
 				_set_anim("fall_spin", true)
 				sprite.frame = spin_phase_f % maxi(1, sprite.hframes)
@@ -915,7 +1109,7 @@ func _physics_process(delta: float) -> void:
 		else:
 			_set_wing_wind_active(false)
 			_state = State.JUMP_FALL
-			var in_glide_pose := (_current_anim == "glide" or _current_anim == "glide_spin")
+			var in_glide_pose := _current_anim.begins_with("glide")
 			if absf(velocity.x) > 148.0 or (in_glide_pose and absf(velocity.x) > 112.0):
 				if spin_arm:
 					_set_anim("glide_spin", true)
@@ -1041,19 +1235,28 @@ func _physics_process(delta: float) -> void:
 					_set_anim("idle", true)
 					_tick_anim(delta)
 
-	_post_tick_combat(delta, down_held, mouse_world, throw_attack_held)
+	sprite.flip_h = false if _current_anim.ends_with("_left") else (_facing < 0)
+	_post_tick_combat(delta, down_held, mouse_world, throw_attack_held, absf(dir) > 0.05)
 	_update_camera_lookahead(delta)
 
 
-func _post_tick_combat(delta: float, down_held: bool, mouse_world: Vector2, throw_attack_held: bool) -> void:
+func _post_tick_combat(delta: float, down_held: bool, mouse_world: Vector2, throw_attack_held: bool, is_moving_input: bool = false) -> void:
 	if not _combat:
 		return
-	var buf_f: int = int(_combat.call(&"tick_combat", delta, self, _facing, not is_on_floor(), down_held, _state == State.SLIDE, mouse_world, throw_attack_held))
+	var buf_f: int = int(_combat.call(&"tick_combat", delta, self, _facing, not is_on_floor(), down_held, _state == State.SLIDE, mouse_world, throw_attack_held, is_moving_input))
 	if buf_f != 0 and _state not in [State.SLIDE, State.SLIDE_TO_SPRINT, State.SPRINT]:
 		if _state == State.SIT:
 			_state = State.IDLE
-		_facing = buf_f
-		sprite.flip_h = _facing < 0
+		if _facing != buf_f:
+			_facing = buf_f
+			# Immediately re-resolve native-left sheet if facing flipped so rope root stays 0.0px welded!
+			var desired_after: String = str(_combat.call(&"get_desired_anim_name"))
+			if desired_after != "":
+				sync_combat_visual_pose()
+			else:
+				sprite.flip_h = false if _current_anim.ends_with("_left") else (_facing < 0)
+			if _combat.has_method(&"reweld_rope_root_now"):
+				_combat.call(&"reweld_rope_root_now", self)
 
 
 func _begin_run_start() -> void:
@@ -1125,11 +1328,11 @@ func _set_slide_hitbox(sliding: bool) -> void:
 	if not rect:
 		return
 	if sliding:
-		rect.size = Vector2(32, 42)
-		col_shape.position = Vector2(0, -21)
+		rect.size = Vector2(26, 32)
+		col_shape.position = Vector2(0, -16)
 	else:
-		rect.size = Vector2(24, 78)
-		col_shape.position = Vector2(0, -39)
+		rect.size = Vector2(18, 56)
+		col_shape.position = Vector2(0, -28)
 
 
 func _sit_by_fire() -> void:
@@ -1182,11 +1385,11 @@ func _spawn_sprint_afterimage(start_alpha: float = 0.24) -> void:
 
 func _set_wing_wind_active(active: bool) -> void:
 	if wing_wind_left:
-		wing_wind_left.position = Vector2(-34.0 * float(_facing), -92.0)
+		wing_wind_left.position = Vector2(-22.0 * float(_facing), -52.0)
 		wing_wind_left.direction = Vector2(-float(_facing), -0.22)
 		wing_wind_left.emitting = active
 	if wing_wind_right:
-		wing_wind_right.position = Vector2(26.0 * float(_facing), -86.0)
+		wing_wind_right.position = Vector2(18.0 * float(_facing), -50.0)
 		wing_wind_right.direction = Vector2(-float(_facing), -0.18)
 		wing_wind_right.emitting = active
 
@@ -1194,10 +1397,11 @@ func _set_wing_wind_active(active: bool) -> void:
 func _tick_glide_wind_streaks(delta: float) -> void:
 	_glide_streak_timer -= delta
 	if _glide_streak_timer <= 0.0:
-		_glide_streak_timer = randf_range(0.09, 0.16)
+		var mom_t: float = clampf((absf(velocity.x) - glide_speed) / maxf(1.0, max_momentum_speed - glide_speed), 0.0, 1.0)
+		_glide_streak_timer = randf_range(lerpf(0.09, 0.04, mom_t), lerpf(0.16, 0.08, mom_t))
 		if has_node("/root/GameFeel"):
 			var gf := get_node("/root/GameFeel")
-			var tip_off := Vector2(randf_range(-38.0, -20.0) * float(_facing), randf_range(-100.0, -76.0))
+			var tip_off := Vector2(randf_range(-32.0, -16.0) * float(_facing), randf_range(-74.0, -52.0))
 			gf.spawn_wing_wind_streak(get_parent(), global_position + tip_off, _facing)
 
 
@@ -1220,11 +1424,18 @@ func _update_camera_lookahead(delta: float) -> void:
 
 
 func _set_anim(anim_name: String, preserve_frame: bool = false) -> void:
-	if _current_anim == anim_name:
+	# Automatically select dedicated native-LEFT right-handed sheet when facing LEFT!
+	var resolved_name: String = anim_name
+	if _facing < 0 and NATIVE_LEFT_ANIMS.has(anim_name):
+		resolved_name = anim_name + "_left"
+	var use_native_left: bool = resolved_name.ends_with("_left")
+	sprite.flip_h = false if use_native_left else (_facing < 0)
+
+	if _current_anim == resolved_name:
 		return
 	var prev_frame: int = sprite.frame
 	var prev_walk_dist: float = _walk_distance
-	_current_anim = anim_name
+	_current_anim = resolved_name
 	_anim_timer = 0.0
 	sprite.frame = 0
 	sprite.rotation = 0.0
@@ -1232,66 +1443,81 @@ func _set_anim(anim_name: String, preserve_frame: bool = false) -> void:
 	_anim_ping_pong = false
 	_anim_dir = 1
 
-	match anim_name:
+	match resolved_name:
 		"idle":
 			sprite.texture = TEX_IDLE
-			sprite.hframes = 4
-			_anim_fps = 4.6
-			_anim_ping_pong = true
+			sprite.hframes = 8
+			_anim_fps = 7.4
+			_anim_loop = true
+			_anim_ping_pong = false
 		"idle_spin":
 			sprite.texture = _tex_idle_spin if _tex_idle_spin else TEX_IDLE
-			sprite.hframes = 8 if _tex_idle_spin else 4
+			sprite.hframes = 8
+			_anim_fps = 0.0
+		"idle_spin_left":
+			sprite.texture = _tex_idle_spin_l if _tex_idle_spin_l else (_tex_idle_spin if _tex_idle_spin else TEX_IDLE)
+			sprite.hframes = 8
 			_anim_fps = 0.0
 		"run_start":
 			sprite.texture = TEX_RUN_START
-			sprite.hframes = 2
-			_anim_fps = 16.0
+			sprite.hframes = 3
+			_anim_fps = 22.0
 			_anim_loop = false
 		"run_stop":
 			sprite.texture = TEX_RUN_START
-			sprite.hframes = 2
-			sprite.frame = 1
+			sprite.hframes = 3
+			sprite.frame = 2
 			_anim_dir = -1
-			_anim_fps = 18.0
+			_anim_fps = 24.0
 			_anim_loop = false
 		"run":
 			sprite.texture = TEX_RUN
-			sprite.hframes = 8
+			sprite.hframes = 12
 			_anim_fps = 0.0
 			_walk_distance = prev_walk_dist if preserve_frame else 0.0
 		"walk_spin":
 			sprite.texture = _tex_walk_spin if _tex_walk_spin else TEX_RUN
-			sprite.hframes = 8
+			sprite.hframes = 12
+			_anim_fps = 0.0
+			_walk_distance = prev_walk_dist if preserve_frame else 0.0
+		"walk_spin_left":
+			sprite.texture = _tex_walk_spin_l if _tex_walk_spin_l else (_tex_walk_spin if _tex_walk_spin else TEX_RUN)
+			sprite.hframes = 12
 			_anim_fps = 0.0
 			_walk_distance = prev_walk_dist if preserve_frame else 0.0
 		"dash_to_sprint":
 			if _tex_dash_to_sprint:
 				sprite.texture = _tex_dash_to_sprint
-				sprite.hframes = 3
+				sprite.hframes = 4
 			else:
 				sprite.texture = TEX_RUN_START
-				sprite.hframes = 2
+				sprite.hframes = 3
 			_anim_fps = 0.0
 			_anim_loop = false
 		"sprint":
 			if _tex_sprint:
 				sprite.texture = _tex_sprint
-				sprite.hframes = 8
+				sprite.hframes = 12
 			else:
 				sprite.texture = TEX_RUN
-				sprite.hframes = 8
+				sprite.hframes = 12
 			_anim_fps = 0.0
 			_walk_distance = prev_walk_dist if preserve_frame else 0.0
 		"sprint_spin":
 			if _tex_sprint_spin:
 				sprite.texture = _tex_sprint_spin
-				sprite.hframes = 8
+				sprite.hframes = 12
 			elif _tex_sprint:
 				sprite.texture = _tex_sprint
-				sprite.hframes = 8
+				sprite.hframes = 12
 			else:
 				sprite.texture = TEX_RUN
-				sprite.hframes = 8
+				sprite.hframes = 12
+			_anim_fps = 0.0
+			_walk_distance = prev_walk_dist if preserve_frame else 0.0
+		"sprint_spin_left":
+			sprite.texture = _tex_sprint_spin_l if _tex_sprint_spin_l else (_tex_sprint_spin if _tex_sprint_spin else TEX_RUN)
+			sprite.hframes = 12
 			_anim_fps = 0.0
 			_walk_distance = prev_walk_dist if preserve_frame else 0.0
 		"turn":
@@ -1301,12 +1527,17 @@ func _set_anim(anim_name: String, preserve_frame: bool = false) -> void:
 			_anim_loop = false
 		"slide":
 			sprite.texture = TEX_SLIDE
-			sprite.hframes = 3
+			sprite.hframes = 4
 			_anim_fps = 0.0
 			_anim_loop = false
 		"slide_spin":
 			sprite.texture = _tex_slide_spin if _tex_slide_spin else TEX_SLIDE
-			sprite.hframes = 3
+			sprite.hframes = 4
+			_anim_fps = 0.0
+			_anim_loop = false
+		"slide_spin_left":
+			sprite.texture = _tex_slide_spin_l if _tex_slide_spin_l else (_tex_slide_spin if _tex_slide_spin else TEX_SLIDE)
+			sprite.hframes = 4
 			_anim_fps = 0.0
 			_anim_loop = false
 		"squat":
@@ -1322,53 +1553,67 @@ func _set_anim(anim_name: String, preserve_frame: bool = false) -> void:
 		"fall":
 			sprite.texture = TEX_FALL
 			sprite.hframes = 3
-			_anim_fps = 7.5
+			_anim_fps = 8.5
 			_anim_ping_pong = true
 		"fall_spin":
 			sprite.texture = _tex_fall_spin if _tex_fall_spin else TEX_FALL
 			sprite.hframes = 8 if _tex_fall_spin else 3
 			_anim_fps = 0.0
+		"fall_spin_left":
+			sprite.texture = _tex_fall_spin_l if _tex_fall_spin_l else (_tex_fall_spin if _tex_fall_spin else TEX_FALL)
+			sprite.hframes = 8
+			_anim_fps = 0.0
 		"glide":
 			sprite.texture = TEX_GLIDE
 			sprite.hframes = 4
 			_anim_fps = 8.5
-			_anim_ping_pong = true
+			_anim_loop = true
+			_anim_ping_pong = false
 		"glide_spin":
 			sprite.texture = _tex_glide_spin if _tex_glide_spin else TEX_GLIDE
 			sprite.hframes = 8 if _tex_glide_spin else 4
 			_anim_fps = 0.0
+		"glide_spin_left":
+			sprite.texture = _tex_glide_spin_l if _tex_glide_spin_l else (_tex_glide_spin if _tex_glide_spin else TEX_GLIDE)
+			sprite.hframes = 8
+			_anim_fps = 0.0
 		"drop":
 			sprite.texture = TEX_DROP
 			sprite.hframes = 3
-			_anim_fps = 12.0
+			_anim_fps = 14.0
 			_anim_loop = false
 		"land":
 			sprite.texture = TEX_LAND
 			sprite.hframes = 2
-			_anim_fps = 20.0
+			_anim_fps = 18.0
 			_anim_loop = false
 		"sit":
 			sprite.texture = TEX_SIT
 			sprite.hframes = 4
-			_anim_fps = 3.8
+			_anim_fps = 4.8
 			_anim_ping_pong = true
 		"branch_untie":
 			sprite.texture = _tex_branch_untie
-			sprite.hframes = 5
+			sprite.hframes = 12
 			_anim_fps = 0.0
 			_anim_loop = false
 		"pickup_bind":
 			sprite.texture = _tex_pickup_bind
-			sprite.hframes = 5
+			sprite.hframes = 12
 			_anim_fps = 0.0
 			_anim_loop = false
 		"walk_wrap":
 			sprite.texture = _tex_walk_wrap
-			sprite.hframes = 8
+			sprite.hframes = 12
 			_anim_fps = 0.0
 			_walk_distance = 0.0
 		"whip1":
 			sprite.texture = _tex_whip_1
+			sprite.hframes = 8
+			_anim_fps = 0.0
+			_anim_loop = false
+		"whip1_left":
+			sprite.texture = _tex_whip_1_l if _tex_whip_1_l else _tex_whip_1
 			sprite.hframes = 8
 			_anim_fps = 0.0
 			_anim_loop = false
@@ -1377,8 +1622,18 @@ func _set_anim(anim_name: String, preserve_frame: bool = false) -> void:
 			sprite.hframes = 8
 			_anim_fps = 0.0
 			_anim_loop = false
+		"whip2_left":
+			sprite.texture = _tex_whip_2_l if _tex_whip_2_l else _tex_whip_2
+			sprite.hframes = 8
+			_anim_fps = 0.0
+			_anim_loop = false
 		"whip3":
 			sprite.texture = _tex_whip_3
+			sprite.hframes = 8
+			_anim_fps = 0.0
+			_anim_loop = false
+		"whip3_left":
+			sprite.texture = _tex_whip_3_l if _tex_whip_3_l else _tex_whip_3
 			sprite.hframes = 8
 			_anim_fps = 0.0
 			_anim_loop = false
@@ -1387,8 +1642,18 @@ func _set_anim(anim_name: String, preserve_frame: bool = false) -> void:
 			sprite.hframes = 8
 			_anim_fps = 0.0
 			_anim_loop = false
+		"air_whip_left":
+			sprite.texture = _tex_air_whip_l if _tex_air_whip_l else _tex_air_whip
+			sprite.hframes = 8
+			_anim_fps = 0.0
+			_anim_loop = false
 		"charge_whip":
 			sprite.texture = _tex_charge_whip
+			sprite.hframes = 8
+			_anim_fps = 0.0
+			_anim_loop = false
+		"charge_whip_left":
+			sprite.texture = _tex_charge_whip_l if _tex_charge_whip_l else _tex_charge_whip
 			sprite.hframes = 8
 			_anim_fps = 0.0
 			_anim_loop = false

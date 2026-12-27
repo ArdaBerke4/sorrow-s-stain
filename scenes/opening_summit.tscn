@@ -129,7 +129,7 @@ centered = false
 
 [node name="HangingRope" type="Sprite2D" parent="."]
 z_index = -1
-position = Vector2(220, 194)
+position = Vector2(220, 187)
 texture = ExtResource("14_rope")
 centered = false
 offset = Vector2(-24, 0)

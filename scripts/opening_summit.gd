@@ -118,17 +118,17 @@ func _begin_opening_cutscene() -> void:
 	_bind_stage = 0
 	_rope_landed_time = -1.0
 
-	# Hodan stays firmly anchored on the gnarled branch right beside the knot (no sliding!)
+	# Hodan sits squarely ON TOP of the gnarled branch right beside the knot (verified 1:1 on composite!)
 	hodan.set_cutscene_mode(true)
-	hodan.global_position = Vector2(194.0, 200.0)
+	hodan.global_position = Vector2(202.0, 212.0)
 	hodan.cutscene_set_pose("sit", 1)
 
 	if hanging_rope:
 		hanging_rope.visible = true
 
 	if hodan.camera:
-		hodan.camera.zoom = Vector2(1.18, 1.18)
-		hodan.camera.position = Vector2(36.0, -52.0)
+		hodan.camera.zoom = Vector2(1.22, 1.22)
+		hodan.camera.position = Vector2(36.0, -48.0)
 		hodan.camera.reset_smoothing()
 
 
@@ -161,7 +161,7 @@ func _finish_cutscene_immediately() -> void:
 		hodan.set_cutscene_mode(false)
 		if hodan.camera:
 			hodan.camera.zoom = Vector2.ONE
-			hodan.camera.position = Vector2(46.0, -92.0)
+			hodan.camera.position = Vector2(46.0, -80.0)
 
 
 func _process(delta: float) -> void:
@@ -186,38 +186,39 @@ func _tick_opening_cutscene(delta: float) -> void:
 				hodan.cutscene_set_pose("branch_untie", 1, 0)
 
 		CutsceneStep.UNTIE_ROPE:
-			# 100% hand-drawn 5-frame sequence anchored solidly on the branch (ZERO body sliding!)
-			# 0:sit stillness -> 1:hands part cloak -> 2:both hands grip knot -> 3:pulling knot open -> 4:bowed watching fall
-			if _untie_stage == 0 and _step_timer >= 0.50:
+			# 12-FRAME FLUID HAND-ANIMATED BRANCH UNTIE (butt anchored cleanly on branch, hands grip exact knot!)
+			# F0:still -> F1:lift hands -> F2:lean forward -> F3:extend down -> F4:grip knot -> F5:work knot
+			# -> F6:TUG #1 -> F7:re-grip -> F8:TUG #2 (snaps free!) -> F9:open hands watching -> F10:lower arms -> F11:bowed stillness
+			const UNTIE_TIMES := [0.0, 0.24, 0.50, 0.78, 1.08, 1.44, 1.82, 2.20, 2.58, 2.94, 3.30, 3.68]
+			var target_f: int = 0
+			for fi in range(UNTIE_TIMES.size()):
+				if _step_timer >= UNTIE_TIMES[fi]:
+					target_f = fi
+			hodan.cutscene_set_pose("branch_untie", 1, target_f)
+
+			if _untie_stage == 0 and target_f >= 6:
 				_untie_stage = 1
-				hodan.cutscene_set_pose("branch_untie", 1, 1) # parting dark cloak softly
-			elif _untie_stage == 1 and _step_timer >= 1.25:
+				_pulse_hanging_rope_tug()
+			elif _untie_stage == 1 and target_f >= 8:
 				_untie_stage = 2
-				hodan.cutscene_set_pose("branch_untie", 1, 2) # both hands grip & loosen knot
-			elif _untie_stage == 2 and _step_timer >= 1.95:
+				_pulse_hanging_rope_tug()
+			elif _untie_stage == 2 and target_f >= 9:
 				_untie_stage = 3
-				hodan.cutscene_set_pose("branch_untie", 1, 3) # Tug 1 pulling knot open
-				_pulse_hanging_rope_tug()
-			elif _untie_stage == 3 and _step_timer >= 2.60:
-				_untie_stage = 4
-				hodan.cutscene_set_pose("branch_untie", 1, 2) # re-grip knot
-			elif _untie_stage == 4 and _step_timer >= 3.20:
-				_untie_stage = 5
-				hodan.cutscene_set_pose("branch_untie", 1, 3) # Tug 2 (final pull!)
-				_pulse_hanging_rope_tug()
-			elif _untie_stage == 5 and _step_timer >= 3.80:
-				_untie_stage = 6
 				if hanging_rope:
 					hanging_rope.visible = false
-				_spawn_hemp_dust(Vector2(220.0, 196.0), 10)
+				_spawn_hemp_dust(Vector2(220.0, 189.0), 10)
 				_spawn_falling_rope()
 				_rope_landed_time = -1.0
 				_cutscene_step = CutsceneStep.ROPE_FALLING
 				_step_timer = 0.0
 
 		CutsceneStep.ROPE_FALLING:
-			if _step_timer >= 0.25:
-				hodan.cutscene_set_pose("branch_untie", 1, 4) # hands resting on knees, head bowed watching rope fall
+			if _step_timer < 0.28:
+				hodan.cutscene_set_pose("branch_untie", 1, 9)
+			elif _step_timer < 0.60:
+				hodan.cutscene_set_pose("branch_untie", 1, 10)
+			else:
+				hodan.cutscene_set_pose("branch_untie", 1, 11) # head bowed watching fallen rope settle on moss
 
 			if is_instance_valid(_falling_rope_spr):
 				_falling_rope_vy = minf(_falling_rope_vy + 700.0 * delta, 440.0)
@@ -231,7 +232,7 @@ func _tick_opening_cutscene(delta: float) -> void:
 					_spawn_ground_rope(Vector2(226.0, 380.0))
 					if has_node("/root/GameFeel"):
 						get_node("/root/GameFeel").spawn_dust_puff(self, Vector2(226.0, 388.0), "turn", 1)
-			elif _rope_landed_time >= 0.0 and (_step_timer - _rope_landed_time) >= 1.25:
+			elif _rope_landed_time >= 0.0 and (_step_timer - _rope_landed_time) >= 1.10:
 				# Quiet breath watching the fallen rope before crouching to descend
 				hodan.cutscene_set_pose("squat", 1, 0)
 				_jump_start_pos = hodan.global_position
@@ -240,7 +241,7 @@ func _tick_opening_cutscene(delta: float) -> void:
 				_step_timer = 0.0
 				if hodan.camera:
 					var cam_tw := create_tween()
-					cam_tw.tween_property(hodan.camera, "position", Vector2(46.0, -92.0), 1.35).set_trans(Tween.TRANS_SINE)
+					cam_tw.tween_property(hodan.camera, "position", Vector2(46.0, -80.0), 1.35).set_trans(Tween.TRANS_SINE)
 
 		CutsceneStep.JUMP_DOWN:
 			# Deliberate squat anticipation (0.48s), then slow graceful winged glide descent (1.05s)
@@ -296,28 +297,31 @@ func _tick_opening_cutscene(delta: float) -> void:
 				_bind_stage = 0
 
 		CutsceneStep.PICKUP_AND_BIND:
-			# 100% hand-drawn 5-frame sequence:
-			# 0:kneel -> 1:reach down to moss -> 2:hold coiled rope in both hands -> 3:tie onto dull rusted sickle -> 4:cinch tight & half-rise!
-			if _bind_stage == 0 and _step_timer >= 0.70:
+			# 12-FRAME FLUID HAND-ANIMATED KNEEL -> PICKUP -> DRAW RUSTED SICKLE -> TIE -> RISE!
+			# F0:bend knees -> F1:deep kneel -> F2:reach onto moss -> F3:grip & lift rope -> F4:lift coil
+			# -> F5:hold hemp coil -> F6:draw dull rusted sickle -> F7:loop onto pommel -> F8:cinch tight
+			# -> F9:rise half -> F10:rise full -> F11:step into wrist-wrap walk!
+			const BIND_TIMES := [0.0, 0.30, 0.62, 0.98, 1.38, 1.80, 2.26, 2.74, 3.24, 3.68, 4.06, 4.40]
+			var bf: int = 0
+			for fi in range(BIND_TIMES.size()):
+				if _step_timer >= BIND_TIMES[fi]:
+					bf = fi
+			hodan.cutscene_set_pose("pickup_bind", 1, bf)
+
+			if _bind_stage == 0 and bf >= 3:
 				_bind_stage = 1
-				hodan.cutscene_set_pose("pickup_bind", 1, 1) # reaches delicate hand down onto coiled rope
-			elif _bind_stage == 1 and _step_timer >= 1.50:
-				_bind_stage = 2
 				if is_instance_valid(_ground_rope_spr):
 					_ground_rope_spr.queue_free()
 					_ground_rope_spr = null
 				_spawn_hemp_dust(Vector2(224.0, 378.0), 6)
-				hodan.cutscene_set_pose("pickup_bind", 1, 2) # lifts coiled brown hemp rope into both hands
-			elif _bind_stage == 2 and _step_timer >= 2.55:
+			elif _bind_stage == 1 and bf >= 7:
+				_bind_stage = 2
+				_spawn_hemp_dust(hodan.global_position + Vector2(18.0, -26.0), 5)
+			elif _bind_stage == 2 and bf >= 8:
 				_bind_stage = 3
-				hodan.cutscene_set_pose("pickup_bind", 1, 3) # draws dull rusted sickle & ties hemp rope onto pommel ring
-				_spawn_hemp_dust(hodan.global_position + Vector2(22.0, -32.0), 5)
-			elif _bind_stage == 3 and _step_timer >= 4.05:
-				_bind_stage = 4
-				hodan.cutscene_set_pose("pickup_bind", 1, 4) # pulls knot taut & begins rising to stand!
-				_spawn_hemp_dust(hodan.global_position + Vector2(24.0, -36.0), 4)
-			elif _step_timer >= 5.15:
-				# Steps smoothly from half-rise into the 8-frame hand-drawn walk_wrap sequence!
+				_spawn_hemp_dust(hodan.global_position + Vector2(20.0, -28.0), 4)
+			elif _step_timer >= 4.78:
+				# Steps smoothly from full standing pose into the 12-frame two-handed wrist-wrapping walk!
 				_cutscene_step = CutsceneStep.WALK_AND_WRAP
 				_step_timer = 0.0
 				if hodan.camera:
@@ -325,9 +329,9 @@ func _tick_opening_cutscene(delta: float) -> void:
 					_cam_zoom_tween.tween_property(hodan.camera, "zoom", Vector2.ONE, 4.1).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 
 		CutsceneStep.WALK_AND_WRAP:
-			# Slow solemn walk (36 px/s, ~4s) using dedicated walk_wrap sheet where hands coil the rope!
+			# Slow solemn walk (34 px/s, ~4.1s) using 12-frame walk_wrap sheet where left hand coils hemp around right wrist!
 			var fire_sit_x: float = 344.0
-			var step_dx: float = minf(36.0 * delta, fire_sit_x - hodan.global_position.x)
+			var step_dx: float = minf(34.0 * delta, fire_sit_x - hodan.global_position.x)
 			hodan.cutscene_walk_step(step_dx, delta, "walk_wrap")
 			if hodan.global_position.x >= fire_sit_x - 0.5:
 				hodan.global_position.x = fire_sit_x
@@ -361,14 +365,14 @@ func _pulse_hanging_rope_tug() -> void:
 	tw.tween_property(hanging_rope, "position", base_pos + Vector2(-3.0, -2.0), 0.11)
 	tw.tween_property(hanging_rope, "position", base_pos + Vector2(2.0, 1.0), 0.14)
 	tw.tween_property(hanging_rope, "position", base_pos, 0.12)
-	_spawn_hemp_dust(Vector2(220.0, 196.0), 6)
+	_spawn_hemp_dust(Vector2(220.0, 189.0), 6)
 
 
 func _spawn_falling_rope() -> void:
 	_falling_rope_spr = Sprite2D.new()
 	_falling_rope_spr.texture = _tex_fallen_rope_drop
 	_falling_rope_spr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	_falling_rope_spr.position = Vector2(220.0, 224.0)
+	_falling_rope_spr.position = Vector2(220.0, 218.0)
 	_falling_rope_spr.z_index = 2
 	add_child(_falling_rope_spr)
 	_falling_rope_vy = 25.0

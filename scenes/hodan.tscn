@@ -4,7 +4,7 @@
 [ext_resource type="Texture2D" uid="uid://cdhc2avyvsrso" path="res://assets/sprites/hodan_sit_sheet.png" id="2_sit"]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_hodan"]
-size = Vector2(24, 78)
+size = Vector2(18, 56)
 
 [sub_resource type="CanvasItemMaterial" id="CanvasItemMaterial_wind"]
 light_mode = 1
@@ -14,17 +14,17 @@ collision_layer = 2
 script = ExtResource("1_hodan")
 
 [node name="Sprite2D" type="Sprite2D" parent="." unique_id=74843374]
-position = Vector2(0, -64)
+position = Vector2(0, -59)
 texture = ExtResource("2_sit")
 hframes = 4
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="." unique_id=1781375043]
-position = Vector2(0, -39)
+position = Vector2(0, -28)
 shape = SubResource("RectangleShape2D_hodan")
 
 [node name="WingWindLeft" type="CPUParticles2D" parent="." unique_id=1624423477]
 material = SubResource("CanvasItemMaterial_wind")
-position = Vector2(-34, -92)
+position = Vector2(-22, -52)
 emitting = false
 amount = 14
 lifetime = 0.42
@@ -39,7 +39,7 @@ color = Color(0.88, 0.9, 0.94, 0.48)
 
 [node name="WingWindRight" type="CPUParticles2D" parent="." unique_id=537878647]
 material = SubResource("CanvasItemMaterial_wind")
-position = Vector2(26, -86)
+position = Vector2(18, -50)
 emitting = false
 amount = 12
 lifetime = 0.38
@@ -53,7 +53,7 @@ scale_amount_max = 2.2
 color = Color(0.86, 0.88, 0.92, 0.44)
 
 [node name="Camera2D" type="Camera2D" parent="." unique_id=655548524]
-position = Vector2(46, -92)
+position = Vector2(46, -80)
 limit_left = 0
 limit_top = -108
 limit_right = 1920
